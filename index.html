@@ -68,6 +68,25 @@
 .denim-price del{color:#5a655d}
 .denim-price span{background:#174d40;color:#fff;padding:2px 6px;border-radius:5px;font-weight:700}
 @media(max-width:650px){.denim-grid{grid-template-columns:1fr}}
+
+.denim-open{display:grid;gap:5px;padding:0 0 7px;border:1px solid #e8e2dd;background:#f4f0ec;color:#174d40;text-align:center;font-weight:700;overflow:hidden}
+.denim-open:hover{background:#eae4dc}
+.denim-shot{position:relative;display:block;aspect-ratio:2/3;overflow:hidden;background:#c4bbb3}
+.denim-shot img{position:absolute;top:0;left:0;width:200%;height:200%;max-width:none;display:block}
+.denim-shot[data-view="side"] img,.denim-shot[data-view="detail"] img,.denim-shot[data-view="motion"] img{left:-100%}
+.denim-shot[data-view="back"] img,.denim-shot[data-view="detail"] img,.denim-shot[data-view="motion"] img{top:-100%}
+.denim-shot[data-view="motion"] img{transform-origin:75% 75%;animation:denim-preview 4s ease-in-out}
+@keyframes denim-preview{50%{transform:scale(1.035)}}
+@media(prefers-reduced-motion:reduce){.denim-shot[data-view="motion"] img{animation:none}}
+.denim-open .denim-shot{width:min(100%,175px);margin-inline:auto}
+#denim-gallery{width:min(540px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:15px;border:1px solid #d6ded7;border-radius:16px;color:#213b33;background:#fff}
+#denim-gallery::backdrop{background:#14282088}
+#denim-gallery .mavi-top h2{font-size:21px}
+#denim-gallery .denim-shot{width:min(100%,38dvh,295px);margin:0 auto;border-radius:7px}
+#denim-gallery-views{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:11px}
+#denim-gallery-views button{font-size:13px;padding:7px 9px}
+#denim-gallery-views button[aria-pressed=true]{background:#174d40;color:#fff}
+#denim-gallery-note{margin:9px 0 1px;text-align:center}
 </style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small data-i18n="heroKicker">Turkiyadan butun dunyoga</small><h1><span data-i18n="heroLine1">Bir dunyo.</span><br><span data-i18n="heroLine2">Bir bozor.</span></h1><p data-i18n="heroText">Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})" data-i18n="start">Xaridni boshlash</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2 data-i18n="featured">Tanlangan mahsulotlar</h2><select id="sort" data-i18n-label="sort" aria-label="Saralash"><option value="default" data-i18n="recommended">Tavsiya etilgan</option><option value="low" data-i18n="low">Narx: arzonidan</option><option value="high" data-i18n="high">Narx: qimmatidan</option></select></div>
 <article id="mavi-feature" class="mavi-feature">
   <img src="./layle-media/mavi-black-pro/view-0.webp" width="88" height="115" alt="">
@@ -145,6 +164,16 @@
   </div>
 </dialog>
 
+
+<dialog id="denim-gallery" aria-labelledby="denim-gallery-title">
+  <div class="mavi-top">
+    <h2 dir="ltr" id="denim-gallery-title"></h2>
+    <button class="alt" type="button" id="denim-gallery-close">×</button>
+  </div>
+  <span id="denim-gallery-shot" class="denim-shot" data-view="front"><img id="denim-gallery-image" alt=""></span>
+  <div id="denim-gallery-views"></div>
+  <p class="muted" id="denim-gallery-note"></p>
+</dialog>
 <script>
 const messages = {
   uz: {
@@ -1352,9 +1381,9 @@ const maviMessages = {
 const denimDiscount = 30;
 // Show a percentage badge only against an actual regular Layleshop price.
 const denimOffers = [
-  { name: 'Marcus Mavi Pro', sku: '00351A1734', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
-  { name: '177 Comfort', sku: '0017783046', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
-  { name: 'Toronto Street', sku: '0010289-A4009', fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: 'Marcus Mavi Pro', sku: '00351A1734', media: 'marcus', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: '177 Comfort', sku: '0017783046', media: 'comfort', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: 'Toronto Street', sku: '0010289-A4009', media: 'toronto', fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
 ];
 const denimLabels = {
   uz: { title: 'Avantajli mahsulotlar', checking: '32/32 o‘lchamning mavjudligini so‘rang.', ask: '32/32 o‘lchamda 1 dona bormi?', offer: 'Aksiya narxi', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
@@ -1403,6 +1432,10 @@ function renderDenimOffers(query) {
       return `<a href="${esc(link.href + '?text=' + draft)}" target="_blank" rel="noopener noreferrer">${esc(link.textContent)}</a>`;
     }).join('');
     return `<article class="denim-offer">
+      <button class="denim-open" type="button" data-denim-gallery="${esc(product.sku)}" aria-haspopup="dialog" aria-label="${esc(denimGalleryLabels[locale][0] + ' · ' + product.name)}">
+        <span class="denim-shot" data-view="front"><img src="${esc(denimMedia(product))}" width="920" height="1380" alt="" loading="lazy"></span>
+        <span>${esc(denimGalleryLabels[locale][0])}</span>
+      </button>
       <h3><bdi>${esc(product.name)}</bdi></h3>
       <p class="denim-meta"><span>${esc(labels[product.shade])}</span><bdi>${esc(product.fit)}</bdi><bdi class="denim-size">32/32</bdi></p>
       <p>${esc(fibers)}</p>
@@ -1413,6 +1446,51 @@ function renderDenimOffers(query) {
   }).join('');
   return filtered.length > 0;
 }
+
+const denimGalleryLabels = {
+  uz: ['Rasmlarni ko‘rish', 'Modeldagi tasvir AI yordamida tayyorlangan.'],
+  tr: ['Görselleri aç', 'Model üzerindeki görseller yapay zekâ ile hazırlanmıştır.'],
+  en: ['View photos', 'Model images are AI-generated.'],
+  ru: ['Посмотреть фото', 'Изображения на модели созданы с помощью ИИ.'],
+  de: ['Fotos ansehen', 'Die Modelbilder wurden mit KI erstellt.'],
+  ar: ['عرض الصور', 'أُنشئت صور العارض بالذكاء الاصطناعي.'],
+};
+const denimGalleryViews = ['front', 'side', 'back', 'detail', 'motion'];
+const denimMedia = product => './layle-media/denim-offers/' + product.media + '.webp';
+function openDenimGallery(product) {
+  const modal = $('denim-gallery');
+  const image = $('denim-gallery-image');
+  const shot = $('denim-gallery-shot');
+  const translations = maviMessages[locale];
+  $('denim-gallery-title').textContent = product.name + ' · 32/32';
+  $('denim-gallery-close').setAttribute('aria-label', translations.close);
+  $('denim-gallery-note').textContent = denimGalleryLabels[locale][1];
+  image.src = denimMedia(product);
+  const views = $('denim-gallery-views');
+  const buttons = denimGalleryViews.map(view => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'alt';
+    button.textContent = translations[view];
+    button.onclick = () => selectView(view);
+    return button;
+  });
+  function selectView(view) {
+    shot.dataset.view = view;
+    image.alt = product.name + ' · ' + translations[view];
+    buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(denimGalleryViews[index] === view)));
+  }
+  views.replaceChildren(...buttons);
+  selectView('front');
+  modal.showModal();
+}
+$('denim-gallery-close').onclick = () => $('denim-gallery').close();
+$('denim-grid').addEventListener('click', event => {
+  const button = event.target.closest('button[data-denim-gallery]');
+  if (!button) return;
+  const product = denimOffers.find(item => item.sku === button.dataset.denimGallery);
+  if (product) openDenimGallery(product);
+});
 $('denim-offers').dataset.ready = 'true';
 render();
 </script></html>
