@@ -21,7 +21,46 @@
 #assistant-question{min-width:0;flex:1;width:100%}
 #assistant-send:disabled{opacity:.55;cursor:wait}
 
-</style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small data-i18n="heroKicker">Turkiyadan butun dunyoga</small><h1><span data-i18n="heroLine1">Bir dunyo.</span><br><span data-i18n="heroLine2">Bir bozor.</span></h1><p data-i18n="heroText">Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})" data-i18n="start">Xaridni boshlash</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2 data-i18n="featured">Tanlangan mahsulotlar</h2><select id="sort" data-i18n-label="sort" aria-label="Saralash"><option value="default" data-i18n="recommended">Tavsiya etilgan</option><option value="low" data-i18n="low">Narx: arzonidan</option><option value="high" data-i18n="high">Narx: qimmatidan</option></select></div><div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2 data-i18n="favorites">Sevimlilar</h2><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2 data-i18n="cart">Savatcha</h2><div id="cartlist"></div><h2 id="total"></h2><p class="notice" data-i18n="shippingNotice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()" data-i18n="checkout">Sinov buyurtmasini berish</button></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')" data-i18n="buyer">Xaridor</button><button onclick="tab('seller')" data-i18n="seller">Sotuvchi</button><button onclick="tab('admin')" data-i18n="admin">Administrator</button></div><div id="buyer" class="panel"><h2 data-i18n="myOrders">Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2 data-i18n="sellerPanel">Sotuvchi kabineti</h2><p data-i18n="sellerHint">Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required data-i18n-placeholder="productName" data-i18n-label="productName" placeholder="Mahsulot nomi"><input name="brand" required data-i18n-placeholder="brand" data-i18n-label="brand" placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required data-i18n-placeholder="price" data-i18n-label="price" placeholder="Narx (USD)"><select name="cat" id="sellerCat" data-i18n-label="category" aria-label="Toifa"></select><button data-i18n="addProduct">Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2 data-i18n="adminPanel">Administrator paneli</h2><p id="stats"></p><p class="notice" data-i18n="adminHint">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3 data-i18n="orders">Buyurtmalar</h3><div id="adminorders"></div></div></section></main><footer>Layleshop © 2026 · <span data-i18n="footer">Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</span></footer><div id="toast" class="hidden" role="status"></div>
+
+.mavi-feature{display:flex;align-items:center;gap:16px;width:min(100%,470px);margin:8px 0 14px;padding:12px;background:#fff;border:1px solid #e8e3dc;border-radius:16px}
+.mavi-feature img{width:88px;height:115px;object-fit:cover;border-radius:8px}
+.mavi-feature h2{margin:2px 0 3px;font-size:21px}
+.mavi-feature p{margin:0 0 10px}
+#mavi-dialog{width:min(880px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:19px;border:1px solid #d6ded7;border-radius:16px;color:#213b33;background:#fff}
+#mavi-dialog::backdrop{background:#14282088}
+.mavi-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.mavi-top h2{margin:0}.mavi-top button{flex:none;padding:6px 10px}
+.mavi-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px}
+.mavi-preview{display:grid;place-items:center;height:min(52dvh,455px);background:#f0ebe5;border-radius:10px;overflow:hidden}
+.mavi-preview img,.mavi-preview video{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+.mavi-preview .hidden{display:none!important}
+#mavi-views{display:flex;gap:6px;overflow:auto;margin-top:8px;padding:2px}
+#mavi-views button{flex:0 0 74px;min-width:0;padding:3px;background:#f8f7f4;color:#213b33;font-size:11px;line-height:1.15}
+#mavi-views button[aria-pressed=true]{outline:2px solid #174d40}
+#mavi-views img{display:block;width:100%;height:62px;object-fit:cover;object-position:center 48%;border-radius:4px;margin-bottom:4px}
+.mavi-details p{margin:0 0 10px}
+#mavi-inquiry{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mavi-inquiry label{display:grid;gap:5px;min-width:0}
+#mavi-inquiry label:first-child{grid-column:1/-1}
+#mavi-inquiry input,#mavi-inquiry select{width:100%}
+.mavi-actions,.shop-contacts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.mavi-actions a,.shop-contacts a{color:#155942;font-weight:700;padding:8px;text-decoration:underline}
+.shop-contacts{justify-content:center}
+#mavi-inquiry-text{display:block;width:100%;margin-top:8px;resize:vertical}
+#mavi-status{margin-top:8px}
+@media(max-width:620px){.mavi-layout{grid-template-columns:1fr}.mavi-preview{height:45dvh}#mavi-dialog{padding:12px}}
+
+</style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small data-i18n="heroKicker">Turkiyadan butun dunyoga</small><h1><span data-i18n="heroLine1">Bir dunyo.</span><br><span data-i18n="heroLine2">Bir bozor.</span></h1><p data-i18n="heroText">Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})" data-i18n="start">Xaridni boshlash</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2 data-i18n="featured">Tanlangan mahsulotlar</h2><select id="sort" data-i18n-label="sort" aria-label="Saralash"><option value="default" data-i18n="recommended">Tavsiya etilgan</option><option value="low" data-i18n="low">Narx: arzonidan</option><option value="high" data-i18n="high">Narx: qimmatidan</option></select></div>
+<article id="mavi-feature" class="mavi-feature">
+  <img src="./layle-media/mavi-black-pro/view-0.webp" width="88" height="115" alt="">
+  <div><span class="muted" data-mavi="men">Erkaklar jinsi shimi</span>
+    <h2 dir="ltr">Mavi Black Pro</h2>
+    <p class="muted" data-mavi="shade">Ko‘k denim</p>
+    <button type="button" id="mavi-open" data-mavi="open" aria-haspopup="dialog">Rasmlar va o‘lchamlar</button>
+  </div>
+</article>
+
+<div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2 data-i18n="favorites">Sevimlilar</h2><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2 data-i18n="cart">Savatcha</h2><div id="cartlist"></div><h2 id="total"></h2><p class="notice" data-i18n="shippingNotice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()" data-i18n="checkout">Sinov buyurtmasini berish</button></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')" data-i18n="buyer">Xaridor</button><button onclick="tab('seller')" data-i18n="seller">Sotuvchi</button><button onclick="tab('admin')" data-i18n="admin">Administrator</button></div><div id="buyer" class="panel"><h2 data-i18n="myOrders">Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2 data-i18n="sellerPanel">Sotuvchi kabineti</h2><p data-i18n="sellerHint">Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required data-i18n-placeholder="productName" data-i18n-label="productName" placeholder="Mahsulot nomi"><input name="brand" required data-i18n-placeholder="brand" data-i18n-label="brand" placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required data-i18n-placeholder="price" data-i18n-label="price" placeholder="Narx (USD)"><select name="cat" id="sellerCat" data-i18n-label="category" aria-label="Toifa"></select><button data-i18n="addProduct">Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2 data-i18n="adminPanel">Administrator paneli</h2><p id="stats"></p><p class="notice" data-i18n="adminHint">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3 data-i18n="orders">Buyurtmalar</h3><div id="adminorders"></div></div></section></main><footer>Layleshop © 2026 · <span data-i18n="footer">Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</span><nav id="shop-contacts" class="shop-contacts hidden" aria-label="Bog‘lanish"><a id="shop-whatsapp" class="hidden" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="shop-telegram" class="hidden" target="_blank" rel="noopener noreferrer">Telegram</a></nav></footer><div id="toast" class="hidden" role="status"></div>
 <button id="assistant-open" type="button" aria-haspopup="dialog" aria-controls="shop-assistant"><span aria-hidden="true">✦</span><span data-assistant="open">Yordamchi</span></button>
 <dialog id="shop-assistant" aria-labelledby="assistant-title">
   <div class="assistant-heading">
@@ -41,6 +80,41 @@
     <input id="assistant-question" maxlength="280" placeholder="Savolingizni yozing…" aria-label="Savolingizni yozing…" autocomplete="off" required autofocus>
     <button id="assistant-send" type="submit" data-assistant="send">Yuborish</button>
   </form>
+</dialog>
+
+
+<dialog id="mavi-dialog" aria-labelledby="mavi-title">
+  <div class="mavi-top">
+    <h2 dir="ltr" id="mavi-title">Mavi Black Pro</h2><button class="alt" type="button" id="mavi-close" aria-label="Yopish">×</button>
+  </div>
+  <div class="mavi-layout">
+    <div>
+      <div class="mavi-preview">
+        <img id="mavi-photo" alt="Asl mahsulot" src="./layle-media/mavi-black-pro/product.webp">
+        <video id="mavi-video" class="hidden" preload="none" controls playsinline muted poster="./layle-media/mavi-black-pro/view-3.webp" src="./layle-media/mavi-black-pro/motion.mp4"></video>
+      </div>
+      <div id="mavi-views"></div>
+      <p class="muted" data-mavi="disclosure">Birinchi rasm asl mahsulotniki. Model rasmlari va animatsiya AI yordamida tayyorlangan.</p>
+    </div>
+    <div class="mavi-details">
+      <p data-mavi="shade">Ko‘k denim</p>
+      <p class="notice" data-mavi="availability">Narx va mavjud o‘lchamlar so‘rov bo‘yicha tasdiqlanadi.</p>
+      <form id="mavi-inquiry">
+        <label><span data-mavi="type">Xarid turi</span><select id="mavi-type">
+          <option value="retail" data-mavi="retail">Chakana</option><option value="wholesale" data-mavi="wholesale">Ulgurji (50+ dona)</option>
+        </select></label>
+        <label><span data-mavi="size">O‘lcham (bel/uzunlik)</span><select id="mavi-size" dir="ltr"></select></label>
+        <label><span data-mavi="quantity">Miqdor</span><input id="mavi-quantity" type="number" min="1" step="1" value="1" required></label>
+      </form>
+      <div class="mavi-actions">
+        <a class="hidden" id="mavi-whatsapp" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a class="hidden" id="mavi-telegram" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <button class="alt" type="button" id="mavi-copy" data-mavi="copy">So‘rov matnini nusxalash</button>
+      </div>
+      <p id="mavi-status" class="muted" role="status"></p>
+      <textarea id="mavi-inquiry-text" class="hidden" rows="5" readonly></textarea>
+    </div>
+  </div>
 </dialog>
 
 <script>
@@ -610,7 +684,12 @@ function render() {
   $('cats').innerHTML = cats.map((cat, index) =>
     `<button class="${cat === category ? 'active' : ''}" aria-pressed="${cat === category}" onclick="category=cats[${index}];render()">${esc(categoryName(cat))}</button>`
   ).join('');
-  $('products').innerHTML = list.map(card).join('') || empty('noProducts');
+  const featuredProduct = $('mavi-feature');
+  const featuredTerms = fold('Mavi Black Pro denim ' + t('item3') + ' ' + categoryName('Erkaklar') + ' jinsi kot jeans');
+  const featuredMatches = (category === 'Barchasi' || category === 'Erkaklar') &&
+    query.split(/\s+/).every(term => featuredTerms.includes(term));
+  featuredProduct.classList.toggle('hidden', !featuredMatches);
+  $('products').innerHTML = list.map(card).join('') || (featuredMatches ? '' : empty('noProducts'));
   $('favlist').innerHTML = state.products.filter(product => product.approved && state.favorites.includes(product.id)).map(card).join('') || empty('noFavorites');
   $('count').textContent = Object.values(state.cart).reduce((total, quantity) => total + quantity, 0);
 
@@ -947,6 +1026,273 @@ const assistantMessages = {
   };
   $('locale').addEventListener('change', updateLabels);
   updateLabels();
+})();
+
+
+const layleshopContacts = {whatsapp: '', telegram: ''};
+const maviMessages = {
+  "uz": {
+    "men": "Erkaklar jinsi shimi",
+    "open": "Rasmlar va o‘lchamlar",
+    "shade": "Ko‘k denim",
+    "size": "O‘lcham (bel/uzunlik)",
+    "quantity": "Miqdor",
+    "type": "Xarid turi",
+    "retail": "Chakana",
+    "wholesale": "Ulgurji (50+ dona)",
+    "availability": "Narx va mavjud o‘lchamlar so‘rov bo‘yicha tasdiqlanadi.",
+    "disclosure": "Birinchi rasm asl mahsulotniki. Model rasmlari va animatsiya AI yordamida tayyorlangan.",
+    "photo": "Asl mahsulot",
+    "front": "Oldidan",
+    "side": "Yonidan",
+    "back": "Orqadan",
+    "detail": "Qiya rakurs",
+    "motion": "Jonlantirilgan kadr",
+    "close": "Yopish",
+    "request": "Narx va mavjudligini bilmoqchiman.",
+    "copy": "So‘rov matnini nusxalash",
+    "copied": "So‘rov nusxalandi",
+    "manual": "Quyidagi so‘rov matnini qo‘lda nusxalang.",
+    "contacts": "Bog‘lanish"
+  },
+  "tr": {
+    "men": "Erkek kot pantolon",
+    "open": "Fotoğraflar ve bedenler",
+    "shade": "Mavi denim",
+    "size": "Beden (bel/boy)",
+    "quantity": "Adet",
+    "type": "Alışveriş türü",
+    "retail": "Perakende",
+    "wholesale": "Toptan (50+ adet)",
+    "availability": "Fiyat ve stoktaki bedenler talep üzerine doğrulanır.",
+    "disclosure": "İlk fotoğraf gerçek ürüne aittir. Model görselleri ve animasyon yapay zekâ yardımıyla hazırlanmıştır.",
+    "photo": "Gerçek ürün",
+    "front": "Önden",
+    "side": "Yandan",
+    "back": "Arkadan",
+    "detail": "Çapraz açı",
+    "motion": "Hareketli görüntü",
+    "close": "Kapat",
+    "request": "Fiyat ve stok bilgisi almak istiyorum.",
+    "copy": "Talep metnini kopyala",
+    "copied": "Talep kopyalandı",
+    "manual": "Aşağıdaki talep metnini elle kopyalayın.",
+    "contacts": "İletişim"
+  },
+  "en": {
+    "men": "Men’s jeans",
+    "open": "Photos and sizes",
+    "shade": "Blue denim",
+    "size": "Size (waist/length)",
+    "quantity": "Quantity",
+    "type": "Purchase type",
+    "retail": "Retail",
+    "wholesale": "Wholesale (50+ units)",
+    "availability": "Price and size availability are confirmed on request.",
+    "disclosure": "The first image shows the actual product. The model images and animation were made with AI assistance.",
+    "photo": "Actual product",
+    "front": "Front",
+    "side": "Side",
+    "back": "Back",
+    "detail": "Three-quarter view",
+    "motion": "Animated view",
+    "close": "Close",
+    "request": "I’d like to confirm the price and availability.",
+    "copy": "Copy inquiry",
+    "copied": "Inquiry copied",
+    "manual": "Copy the inquiry text below.",
+    "contacts": "Contact"
+  },
+  "ru": {
+    "men": "Мужские джинсы",
+    "open": "Фото и размеры",
+    "shade": "Синий деним",
+    "size": "Размер (талия/длина)",
+    "quantity": "Количество",
+    "type": "Тип покупки",
+    "retail": "Розница",
+    "wholesale": "Оптом (от 50 шт.)",
+    "availability": "Цена и наличие размеров уточняются по запросу.",
+    "disclosure": "На первом фото реальный товар. Изображения модели и анимация созданы с помощью ИИ.",
+    "photo": "Реальный товар",
+    "front": "Спереди",
+    "side": "Сбоку",
+    "back": "Сзади",
+    "detail": "В три четверти",
+    "motion": "Анимированный кадр",
+    "close": "Закрыть",
+    "request": "Хочу уточнить цену и наличие.",
+    "copy": "Скопировать запрос",
+    "copied": "Запрос скопирован",
+    "manual": "Скопируйте текст запроса ниже вручную.",
+    "contacts": "Контакты"
+  },
+  "de": {
+    "men": "Herrenjeans",
+    "open": "Fotos und Größen",
+    "shade": "Blauer Denim",
+    "size": "Größe (Bund/Länge)",
+    "quantity": "Menge",
+    "type": "Kaufart",
+    "retail": "Einzelkauf",
+    "wholesale": "Großhandel (ab 50 Stück)",
+    "availability": "Preis und verfügbare Größen werden auf Anfrage bestätigt.",
+    "disclosure": "Das erste Foto zeigt das echte Produkt. Die Modelbilder und die Animation wurden mit KI-Unterstützung erstellt.",
+    "photo": "Echtes Produkt",
+    "front": "Vorderansicht",
+    "side": "Seitenansicht",
+    "back": "Rückansicht",
+    "detail": "Dreiviertelansicht",
+    "motion": "Animierte Ansicht",
+    "close": "Schließen",
+    "request": "Ich möchte Preis und Verfügbarkeit erfragen.",
+    "copy": "Anfrage kopieren",
+    "copied": "Anfrage kopiert",
+    "manual": "Kopieren Sie den Anfragetext unten manuell.",
+    "contacts": "Kontakt"
+  },
+  "ar": {
+    "men": "جينز رجالي",
+    "open": "الصور والمقاسات",
+    "shade": "دنيم أزرق",
+    "size": "المقاس (الخصر/الطول)",
+    "quantity": "الكمية",
+    "type": "نوع الشراء",
+    "retail": "تجزئة",
+    "wholesale": "جملة (50 قطعة فأكثر)",
+    "availability": "يُؤكّد السعر وتوفّر المقاسات عند الاستفسار.",
+    "disclosure": "الصورة الأولى للمنتج الفعلي. أُعدت صور العارض والحركة بمساعدة الذكاء الاصطناعي.",
+    "photo": "المنتج الفعلي",
+    "front": "من الأمام",
+    "side": "من الجانب",
+    "back": "من الخلف",
+    "detail": "زاوية مائلة",
+    "motion": "لقطة متحركة",
+    "close": "إغلاق",
+    "request": "أود الاستفسار عن السعر والتوفّر.",
+    "copy": "انسخ الاستفسار",
+    "copied": "تم نسخ الاستفسار",
+    "manual": "انسخ نص الاستفسار أدناه يدويًا.",
+    "contacts": "التواصل"
+  }
+};
+
+(() => {
+  const assetRoot = './layle-media/mavi-black-pro/';
+  const views = [
+    ['photo', 'product.webp'], ['front', 'view-0.webp'], ['side', 'view-1.webp'],
+    ['back', 'view-2.webp'], ['detail', 'view-3.webp'], ['motion', 'view-3.webp'],
+  ];
+  const size = $('mavi-size');
+  const type = $('mavi-type');
+  const quantity = $('mavi-quantity');
+  const dialog = $('mavi-dialog');
+  const video = $('mavi-video');
+  const photo = $('mavi-photo');
+  const status = $('mavi-status');
+  const copyField = $('mavi-inquiry-text');
+  const text = key => maviMessages[locale][key];
+  let selectedView = 0;
+
+  const sizes = Array.from({length: 11}, (_, index) => (26 + index) + '/32');
+  size.replaceChildren(...sizes.map(value => new Option(value, value)));
+  size.value = '32/32';
+  $('mavi-inquiry').onsubmit = event => event.preventDefault();
+
+  function inquiry() {
+    return ['Mavi Black Pro · ' + text('shade'), text('request'),
+      text('type') + ': ' + text(type.value), text('size') + ': ' + size.value,
+      text('quantity') + ': ' + quantity.value].join('\n');
+  }
+
+  const whatsapp = /^\+?[1-9]\d{7,14}$/.test(layleshopContacts.whatsapp)
+    ? 'https://wa.me/' + layleshopContacts.whatsapp.replace(/^\+/, '') : '';
+  const telegramName = layleshopContacts.telegram.replace(/^https:\/\/t\.me\//, '').replace(/^@/, '').replace(/\/$/, '');
+  const telegram = /^[A-Za-z0-9_]{4,32}$/.test(telegramName) ? 'https://t.me/' + telegramName : '';
+
+  function setContact(id, target) {
+    const link = $(id);
+    link.classList.toggle('hidden', !target);
+    if (target) link.href = target;
+  }
+
+  function updateInquiry() {
+    const draft = encodeURIComponent(inquiry());
+    setContact('mavi-whatsapp', whatsapp ? whatsapp + '?text=' + draft : '');
+    setContact('mavi-telegram', telegram ? telegram + '?text=' + draft : '');
+    copyField.value = inquiry();
+    status.textContent = '';
+  }
+
+  function showView(index) {
+    selectedView = index;
+    const [label, file] = views[index];
+    const motion = label === 'motion';
+    if (!motion) video.pause();
+    photo.classList.toggle('hidden', motion);
+    video.classList.toggle('hidden', !motion);
+    photo.alt = text(label);
+    if (!motion) photo.src = assetRoot + file;
+    video.setAttribute('aria-label', text('motion'));
+    $('mavi-views').querySelectorAll('button').forEach((button, position) => {
+      button.setAttribute('aria-pressed', String(position === selectedView));
+    });
+  }
+
+  function updateLanguage() {
+    document.querySelectorAll('[data-mavi]').forEach(node => {
+      node.textContent = text(node.dataset.mavi);
+    });
+    $('mavi-close').setAttribute('aria-label', text('close'));
+    copyField.setAttribute('aria-label', text('request'));
+    $('shop-contacts').setAttribute('aria-label', text('contacts'));
+    $('mavi-views').replaceChildren(...views.map(([label, file], index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      const image = document.createElement('img');
+      image.src = assetRoot + file;
+      image.alt = '';
+      image.loading = 'lazy';
+      button.append(image, text(label));
+      button.onclick = () => showView(index);
+      return button;
+    }));
+    showView(selectedView);
+    updateInquiry();
+  }
+
+  $('mavi-open').onclick = () => { showView(0); dialog.showModal(); };
+  $('mavi-close').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => {
+    video.pause();
+    $('mavi-open').focus();
+  });
+  type.onchange = () => {
+    quantity.min = type.value === 'wholesale' ? '50' : '1';
+    if (Number(quantity.value) < Number(quantity.min)) quantity.value = quantity.min;
+    updateInquiry();
+  };
+  size.onchange = quantity.oninput = updateInquiry;
+  for (const id of ['mavi-whatsapp','mavi-telegram']) {
+    $(id).onclick = event => { if (!quantity.reportValidity()) event.preventDefault(); };
+  }
+  $('mavi-copy').onclick = async () => {
+    if (!quantity.reportValidity()) return;
+    try {
+      await navigator.clipboard.writeText(inquiry());
+      status.textContent = text('copied');
+    } catch {
+      copyField.classList.remove('hidden');
+      copyField.focus();
+      copyField.select();
+      status.textContent = text('manual');
+    }
+  };
+  setContact('shop-whatsapp', whatsapp);
+  setContact('shop-telegram', telegram);
+  $('shop-contacts').classList.toggle('hidden', !whatsapp && !telegram);
+  $('locale').addEventListener('change', updateLanguage);
+  updateLanguage();
 })();
 
 </script></html>
