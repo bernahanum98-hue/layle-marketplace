@@ -1350,27 +1350,36 @@ const maviMessages = {
 
 
 const denimDiscount = 30;
-// A regular Layleshop price is required before a promotion is displayed.
+// Show a percentage badge only against an actual regular Layleshop price.
 const denimOffers = [
-  { name: 'Marcus Mavi Pro', sku: '00351A1734', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, regularMinor: null, currency: null },
-  { name: '177 Comfort', sku: '0017783046', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, regularMinor: null, currency: null },
-  { name: 'Toronto Street', sku: '0010289-A4009', fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, regularMinor: null, currency: null },
+  { name: 'Marcus Mavi Pro', sku: '00351A1734', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: '177 Comfort', sku: '0017783046', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: 'Toronto Street', sku: '0010289-A4009', fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
 ];
 const denimLabels = {
-  uz: { title: 'Avantajli mahsulotlar', checking: '32/32 o‘lcham uchun narx va mavjudligini so‘rang.', ask: '32/32 o‘lchamdagi bir donasining narxi va mavjudligini bilmoqchiman.', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
-  tr: { title: 'Avantajlı ürünler', checking: '32/32 beden için fiyat ve stok bilgisini sorun.', ask: '32/32 bedende bir adet için fiyat ve stok bilgisi rica ederim.', available: 'Fiyat ve stok bilgisi talep üzerine.', indigo: 'Soluk indigo mavi', black: 'Siyah', navy: 'Koyu mavi', cotton: 'pamuk', elastomultiester: 'elastomultiester', elastane: 'elastan' },
-  en: { title: 'Denim offers', checking: 'Ask about pricing and availability for size 32/32.', ask: 'I would like the price and availability for one pair in size 32/32.', available: 'Price and availability on request.', indigo: 'Muted indigo blue', black: 'Black', navy: 'Dark blue', cotton: 'cotton', elastomultiester: 'elastomultiester', elastane: 'elastane' },
-  ru: { title: 'Предложения на джинсы', checking: 'Уточняйте цену и наличие размера 32/32.', ask: 'Подскажите цену и наличие одной пары размера 32/32.', available: 'Цена и наличие по запросу.', indigo: 'Приглушённый индиго', black: 'Чёрный', navy: 'Тёмно-синий', cotton: 'хлопок', elastomultiester: 'эластомультиэстер', elastane: 'эластан' },
-  de: { title: 'Jeans-Angebote', checking: 'Fragen Sie nach Preis und Verfügbarkeit in Größe 32/32.', ask: 'Ich möchte Preis und Verfügbarkeit für eine Jeans in Größe 32/32 erfragen.', available: 'Preis und Verfügbarkeit auf Anfrage.', indigo: 'Gedämpftes Indigoblau', black: 'Schwarz', navy: 'Dunkelblau', cotton: 'Baumwolle', elastomultiester: 'Elastomultiester', elastane: 'Elasthan' },
-  ar: { title: 'عروض الجينز', checking: 'استفسر عن السعر والتوفّر للمقاس 32/32.', ask: 'أود الاستفسار عن سعر وتوفّر قطعة واحدة بالمقاس 32/32.', available: 'السعر والتوفّر عند الاستفسار.', indigo: 'أزرق نيلي باهت', black: 'أسود', navy: 'أزرق داكن', cotton: 'قطن', elastomultiester: 'إلاستومولتيستر', elastane: 'إيلاستان' },
+  uz: { title: 'Avantajli mahsulotlar', checking: '32/32 o‘lchamning mavjudligini so‘rang.', ask: '32/32 o‘lchamda 1 dona bormi?', offer: 'Aksiya narxi', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
+  tr: { title: 'Avantajlı ürünler', checking: '32/32 beden için stok bilgisini sorun.', ask: '32/32 bedende bir adet var mı?', offer: 'Kampanya fiyatı', available: 'Fiyat ve stok bilgisi talep üzerine.', indigo: 'Soluk indigo mavi', black: 'Siyah', navy: 'Koyu mavi', cotton: 'pamuk', elastomultiester: 'elastomultiester', elastane: 'elastan' },
+  en: { title: 'Denim offers', checking: 'Ask about availability in size 32/32.', ask: 'Is one pair available in size 32/32?', offer: 'Offer price', available: 'Price and availability on request.', indigo: 'Muted indigo blue', black: 'Black', navy: 'Dark blue', cotton: 'cotton', elastomultiester: 'elastomultiester', elastane: 'elastane' },
+  ru: { title: 'Предложения на джинсы', checking: 'Уточняйте наличие размера 32/32.', ask: 'Есть ли одна пара размера 32/32?', offer: 'Цена по акции', available: 'Цена и наличие по запросу.', indigo: 'Приглушённый индиго', black: 'Чёрный', navy: 'Тёмно-синий', cotton: 'хлопок', elastomultiester: 'эластомультиэстер', elastane: 'эластан' },
+  de: { title: 'Jeans-Angebote', checking: 'Fragen Sie nach der Verfügbarkeit in Größe 32/32.', ask: 'Ist eine Jeans in Größe 32/32 verfügbar?', offer: 'Aktionspreis', available: 'Preis und Verfügbarkeit auf Anfrage.', indigo: 'Gedämpftes Indigoblau', black: 'Schwarz', navy: 'Dunkelblau', cotton: 'Baumwolle', elastomultiester: 'Elastomultiester', elastane: 'Elasthan' },
+  ar: { title: 'عروض الجينز', checking: 'استفسر عن توفّر المقاس 32/32.', ask: 'هل تتوفر قطعة واحدة بالمقاس 32/32؟', offer: 'سعر العرض', available: 'السعر والتوفّر عند الاستفسار.', indigo: 'أزرق نيلي باهت', black: 'أسود', navy: 'أزرق داكن', cotton: 'قطن', elastomultiester: 'إلاستومولتيستر', elastane: 'إيلاستان' },
 };
+function denimMoney(product, minor) {
+  const formatter = new Intl.NumberFormat(locale, {
+    style: 'currency', currency: product.currency, currencyDisplay: 'narrowSymbol',
+    trailingZeroDisplay: 'stripIfInteger'
+  });
+  return formatter.format(minor / (10 ** formatter.resolvedOptions().maximumFractionDigits));
+}
 function denimPrice(product, labels) {
-  if (!Number.isSafeInteger(product.regularMinor) || product.regularMinor <= 0 || !product.currency) return '<small>' + esc(labels.available) + '</small>';
-  const formatter = new Intl.NumberFormat(locale, {style:'currency', currency:product.currency});
-  const divisor = 10 ** formatter.resolvedOptions().maximumFractionDigits;
-  const formatPrice = minor => esc(formatter.format(minor / divisor));
-  const sale = Math.round(product.regularMinor * (100 - denimDiscount) / 100);
-  return `<div class="denim-price"><del>${formatPrice(product.regularMinor)}</del><strong>${formatPrice(sale)}</strong><span dir="ltr">−${denimDiscount}%</span></div>`;
+  if (!Number.isSafeInteger(product.offerMinor) || product.offerMinor <= 0 || !product.currency) return '<small>' + esc(labels.available) + '</small>';
+  const offer = esc(denimMoney(product, product.offerMinor));
+  const hasMatchingRegularPrice = Number.isSafeInteger(product.regularMinor) &&
+    product.regularMinor > product.offerMinor &&
+    Math.round(product.regularMinor * (100 - denimDiscount) / 100) === product.offerMinor;
+  if (!hasMatchingRegularPrice) return `<div class="denim-price"><small>${esc(labels.offer)}</small><strong><bdi>${offer}</bdi></strong></div>`;
+  const regular = esc(denimMoney(product, product.regularMinor));
+  return `<div class="denim-price"><del><bdi>${regular}</bdi></del><strong><bdi>${offer}</bdi></strong><span dir="ltr">−${denimDiscount}%</span></div>`;
 }
 function renderDenimOffers(query) {
   const section = $('denim-offers');
@@ -1386,7 +1395,8 @@ function renderDenimOffers(query) {
   $('denim-intro').textContent = labels.checking;
   $('denim-grid').innerHTML = filtered.map(product => {
     const fibers = Object.entries(product.fibers).map(([fiber, percentage]) => new Intl.NumberFormat(locale, {style:'percent'}).format(percentage / 100) + ' ' + labels[fiber]).join(' · ');
-    const draft = encodeURIComponent(product.name + ' · ' + product.sku + '\n' + labels.ask);
+    const quote = product.offerMinor && product.currency ? '\n' + labels.offer + ': ' + denimMoney(product, product.offerMinor) : '';
+    const draft = encodeURIComponent(product.name + ' · ' + product.sku + '\n' + labels.ask + quote);
     const contacts = ['whatsapp','telegram'].map(platform => {
       const link = $('shop-' + platform);
       if (!link.hasAttribute('href')) return '';
