@@ -66,6 +66,7 @@
 .denim-links a+ a{background:#edf3ed;color:#174d40}
 .denim-price{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .denim-price del{color:#5a655d}
+.denim-price strong{color:#b42318;font-size:1.15em}
 .denim-price span{background:#174d40;color:#fff;padding:2px 6px;border-radius:5px;font-weight:700}
 @media(max-width:650px){.denim-grid{grid-template-columns:1fr}}
 
@@ -1379,11 +1380,11 @@ const maviMessages = {
 
 
 const denimDiscount = 30;
-// Show a percentage badge only against an actual regular Layleshop price.
+// A crossed-out price must come from an actual regular Layleshop price.
 const denimOffers = [
   { name: 'Marcus Mavi Pro', sku: '00351A1734', media: 'marcus', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
   { name: '177 Comfort', sku: '0017783046', media: 'comfort', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
-  { name: 'Toronto Street', sku: '0010289-A4009', media: 'toronto', fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: 'Toronto Street', sku: '0010289-A4009', media: 'toronto', mediaRevision: 2, fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
 ];
 const denimLabels = {
   uz: { title: 'Avantajli mahsulotlar', checking: '32/32 o‘lchamning mavjudligini so‘rang.', ask: '32/32 o‘lchamda 1 dona bormi?', offer: 'Aksiya narxi', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
@@ -1403,12 +1404,12 @@ function denimMoney(product, minor) {
 function denimPrice(product, labels) {
   if (!Number.isSafeInteger(product.offerMinor) || product.offerMinor <= 0 || !product.currency) return '<small>' + esc(labels.available) + '</small>';
   const offer = esc(denimMoney(product, product.offerMinor));
-  const hasMatchingRegularPrice = Number.isSafeInteger(product.regularMinor) &&
-    product.regularMinor > product.offerMinor &&
-    Math.round(product.regularMinor * (100 - denimDiscount) / 100) === product.offerMinor;
-  if (!hasMatchingRegularPrice) return `<div class="denim-price"><small>${esc(labels.offer)}</small><strong><bdi>${offer}</bdi></strong></div>`;
+  const hasRegularPrice = Number.isSafeInteger(product.regularMinor) && product.regularMinor > product.offerMinor;
+  if (!hasRegularPrice) return `<div class="denim-price"><small>${esc(labels.offer)}</small><strong><bdi>${offer}</bdi></strong></div>`;
   const regular = esc(denimMoney(product, product.regularMinor));
-  return `<div class="denim-price"><del><bdi>${regular}</bdi></del><strong><bdi>${offer}</bdi></strong><span dir="ltr">−${denimDiscount}%</span></div>`;
+  const matchesDiscount = Math.round(product.regularMinor * (100 - denimDiscount) / 100) === product.offerMinor;
+  const badge = matchesDiscount ? `<span dir="ltr">−${denimDiscount}%</span>` : '';
+  return `<div class="denim-price"><del><bdi>${regular}</bdi></del><strong><bdi>${offer}</bdi></strong>${badge}</div>`;
 }
 function renderDenimOffers(query) {
   const section = $('denim-offers');
@@ -1456,7 +1457,8 @@ const denimGalleryLabels = {
   ar: ['عرض الصور', 'أُنشئت صور العارض بالذكاء الاصطناعي.'],
 };
 const denimGalleryViews = ['front', 'side', 'back', 'detail', 'motion'];
-const denimMedia = product => './layle-media/denim-offers/' + product.media + '.webp';
+const denimMedia = product => './layle-media/denim-offers/' + product.media + '.webp' +
+  (product.mediaRevision ? '?v=' + product.mediaRevision : '');
 function openDenimGallery(product) {
   const modal = $('denim-gallery');
   const image = $('denim-gallery-image');
