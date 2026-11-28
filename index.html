@@ -50,6 +50,24 @@
 #mavi-status{margin-top:8px}
 @media(max-width:620px){.mavi-layout{grid-template-columns:1fr}.mavi-preview{height:45dvh}#mavi-dialog{padding:12px}}
 
+
+#denim-offers{margin:22px 0 18px}
+#denim-offers h2{margin-bottom:4px}
+#denim-offers .offer-intro{margin:0 0 12px;color:#53645a}
+.denim-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.denim-offer{min-width:0;display:flex;flex-direction:column;gap:8px;padding:15px;background:#fff;border:1px solid #e0e7df;border-radius:12px}
+.denim-offer h3,.denim-offer p{margin:0}
+.denim-offer small{color:#53645a}
+.denim-offer h3{font-size:18px}
+.denim-offer .denim-meta{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center}
+.denim-size{display:inline-block;padding:3px 7px;border:1px solid #dbe7df;border-radius:5px;font-weight:700}
+.denim-links{display:flex;flex-wrap:wrap;gap:7px;padding-top:3px;margin-top:auto}
+.denim-links a{display:inline-block;padding:6px 9px;border-radius:7px;background:#174d40;color:#fff;text-decoration:none;font-size:13px}
+.denim-links a+ a{background:#edf3ed;color:#174d40}
+.denim-price{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.denim-price del{color:#5a655d}
+.denim-price span{background:#174d40;color:#fff;padding:2px 6px;border-radius:5px;font-weight:700}
+@media(max-width:650px){.denim-grid{grid-template-columns:1fr}}
 </style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small data-i18n="heroKicker">Turkiyadan butun dunyoga</small><h1><span data-i18n="heroLine1">Bir dunyo.</span><br><span data-i18n="heroLine2">Bir bozor.</span></h1><p data-i18n="heroText">Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})" data-i18n="start">Xaridni boshlash</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2 data-i18n="featured">Tanlangan mahsulotlar</h2><select id="sort" data-i18n-label="sort" aria-label="Saralash"><option value="default" data-i18n="recommended">Tavsiya etilgan</option><option value="low" data-i18n="low">Narx: arzonidan</option><option value="high" data-i18n="high">Narx: qimmatidan</option></select></div>
 <article id="mavi-feature" class="mavi-feature">
   <img src="./layle-media/mavi-black-pro/view-0.webp" width="88" height="115" alt="">
@@ -60,6 +78,12 @@
   </div>
 </article>
 
+
+<section id="denim-offers" class="hidden" aria-labelledby="denim-heading">
+  <h2 id="denim-heading">Avantajli mahsulotlar</h2>
+  <p class="offer-intro" id="denim-intro"></p>
+  <div id="denim-grid" class="denim-grid"></div>
+</section>
 <div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2 data-i18n="favorites">Sevimlilar</h2><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2 data-i18n="cart">Savatcha</h2><div id="cartlist"></div><h2 id="total"></h2><p class="notice" data-i18n="shippingNotice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()" data-i18n="checkout">Sinov buyurtmasini berish</button></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')" data-i18n="buyer">Xaridor</button><button onclick="tab('seller')" data-i18n="seller">Sotuvchi</button><button onclick="tab('admin')" data-i18n="admin">Administrator</button></div><div id="buyer" class="panel"><h2 data-i18n="myOrders">Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2 data-i18n="sellerPanel">Sotuvchi kabineti</h2><p data-i18n="sellerHint">Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required data-i18n-placeholder="productName" data-i18n-label="productName" placeholder="Mahsulot nomi"><input name="brand" required data-i18n-placeholder="brand" data-i18n-label="brand" placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required data-i18n-placeholder="price" data-i18n-label="price" placeholder="Narx (USD)"><select name="cat" id="sellerCat" data-i18n-label="category" aria-label="Toifa"></select><button data-i18n="addProduct">Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2 data-i18n="adminPanel">Administrator paneli</h2><p id="stats"></p><p class="notice" data-i18n="adminHint">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3 data-i18n="orders">Buyurtmalar</h3><div id="adminorders"></div></div></section></main><footer>Layleshop © 2026 · <span data-i18n="footer">Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</span><nav id="shop-contacts" class="shop-contacts hidden" aria-label="Bog‘lanish"><a id="shop-whatsapp" class="hidden" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="shop-telegram" class="hidden" target="_blank" rel="noopener noreferrer">Telegram</a></nav></footer><div id="toast" class="hidden" role="status"></div>
 <button id="assistant-open" type="button" aria-haspopup="dialog" aria-controls="shop-assistant"><span aria-hidden="true">✦</span><span data-assistant="open">Yordamchi</span></button>
 <dialog id="shop-assistant" aria-labelledby="assistant-title">
@@ -693,7 +717,8 @@ function render() {
   const featuredMatches = (category === 'Barchasi' || category === 'Erkaklar') &&
     query.split(/\s+/).every(term => featuredTerms.includes(term));
   featuredProduct.classList.toggle('hidden', !featuredMatches);
-  $('products').innerHTML = list.map(card).join('') || (featuredMatches ? '' : empty('noProducts'));
+  const denimMatches = renderDenimOffers(query);
+  $('products').innerHTML = list.map(card).join('') || (featuredMatches || denimMatches ? '' : empty('noProducts'));
   $('favlist').innerHTML = state.products.filter(product => product.approved && state.favorites.includes(product.id)).map(card).join('') || empty('noFavorites');
   $('count').textContent = Object.values(state.cart).reduce((total, quantity) => total + quantity, 0);
 
@@ -1323,4 +1348,61 @@ const maviMessages = {
   updateLanguage();
 })();
 
+
+const denimDiscount = 30;
+// A regular Layleshop price is required before a promotion is displayed.
+const denimOffers = [
+  { name: 'Marcus Mavi Pro', sku: '00351A1734', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, regularMinor: null, currency: null },
+  { name: '177 Comfort', sku: '0017783046', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, regularMinor: null, currency: null },
+  { name: 'Toronto Street', sku: '0010289-A4009', fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, regularMinor: null, currency: null },
+];
+const denimLabels = {
+  uz: { title: 'Avantajli mahsulotlar', checking: '32/32 o‘lcham uchun narx va mavjudligini so‘rang.', ask: '32/32 o‘lchamdagi bir donasining narxi va mavjudligini bilmoqchiman.', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
+  tr: { title: 'Avantajlı ürünler', checking: '32/32 beden için fiyat ve stok bilgisini sorun.', ask: '32/32 bedende bir adet için fiyat ve stok bilgisi rica ederim.', available: 'Fiyat ve stok bilgisi talep üzerine.', indigo: 'Soluk indigo mavi', black: 'Siyah', navy: 'Koyu mavi', cotton: 'pamuk', elastomultiester: 'elastomultiester', elastane: 'elastan' },
+  en: { title: 'Denim offers', checking: 'Ask about pricing and availability for size 32/32.', ask: 'I would like the price and availability for one pair in size 32/32.', available: 'Price and availability on request.', indigo: 'Muted indigo blue', black: 'Black', navy: 'Dark blue', cotton: 'cotton', elastomultiester: 'elastomultiester', elastane: 'elastane' },
+  ru: { title: 'Предложения на джинсы', checking: 'Уточняйте цену и наличие размера 32/32.', ask: 'Подскажите цену и наличие одной пары размера 32/32.', available: 'Цена и наличие по запросу.', indigo: 'Приглушённый индиго', black: 'Чёрный', navy: 'Тёмно-синий', cotton: 'хлопок', elastomultiester: 'эластомультиэстер', elastane: 'эластан' },
+  de: { title: 'Jeans-Angebote', checking: 'Fragen Sie nach Preis und Verfügbarkeit in Größe 32/32.', ask: 'Ich möchte Preis und Verfügbarkeit für eine Jeans in Größe 32/32 erfragen.', available: 'Preis und Verfügbarkeit auf Anfrage.', indigo: 'Gedämpftes Indigoblau', black: 'Schwarz', navy: 'Dunkelblau', cotton: 'Baumwolle', elastomultiester: 'Elastomultiester', elastane: 'Elasthan' },
+  ar: { title: 'عروض الجينز', checking: 'استفسر عن السعر والتوفّر للمقاس 32/32.', ask: 'أود الاستفسار عن سعر وتوفّر قطعة واحدة بالمقاس 32/32.', available: 'السعر والتوفّر عند الاستفسار.', indigo: 'أزرق نيلي باهت', black: 'أسود', navy: 'أزرق داكن', cotton: 'قطن', elastomultiester: 'إلاستومولتيستر', elastane: 'إيلاستان' },
+};
+function denimPrice(product, labels) {
+  if (!Number.isSafeInteger(product.regularMinor) || product.regularMinor <= 0 || !product.currency) return '<small>' + esc(labels.available) + '</small>';
+  const formatter = new Intl.NumberFormat(locale, {style:'currency', currency:product.currency});
+  const divisor = 10 ** formatter.resolvedOptions().maximumFractionDigits;
+  const formatPrice = minor => esc(formatter.format(minor / divisor));
+  const sale = Math.round(product.regularMinor * (100 - denimDiscount) / 100);
+  return `<div class="denim-price"><del>${formatPrice(product.regularMinor)}</del><strong>${formatPrice(sale)}</strong><span dir="ltr">−${denimDiscount}%</span></div>`;
+}
+function renderDenimOffers(query) {
+  const section = $('denim-offers');
+  if (!section.dataset.ready) return false;
+  const labels = denimLabels[locale];
+  const showing = category === 'Barchasi' || category === 'Erkaklar';
+  const filtered = showing ? denimOffers.filter(product => {
+    const searchable = fold([product.name, product.sku, product.fit, labels[product.shade], categoryName('Erkaklar'), t('item3'), '32/32', 'jeans denim kot jinsi'].join(' '));
+    return query.split(/\s+/).every(term => searchable.includes(term));
+  }) : [];
+  section.classList.toggle('hidden', !filtered.length);
+  $('denim-heading').textContent = labels.title;
+  $('denim-intro').textContent = labels.checking;
+  $('denim-grid').innerHTML = filtered.map(product => {
+    const fibers = Object.entries(product.fibers).map(([fiber, percentage]) => new Intl.NumberFormat(locale, {style:'percent'}).format(percentage / 100) + ' ' + labels[fiber]).join(' · ');
+    const draft = encodeURIComponent(product.name + ' · ' + product.sku + '\n' + labels.ask);
+    const contacts = ['whatsapp','telegram'].map(platform => {
+      const link = $('shop-' + platform);
+      if (!link.hasAttribute('href')) return '';
+      return `<a href="${esc(link.href + '?text=' + draft)}" target="_blank" rel="noopener noreferrer">${esc(link.textContent)}</a>`;
+    }).join('');
+    return `<article class="denim-offer">
+      <h3><bdi>${esc(product.name)}</bdi></h3>
+      <p class="denim-meta"><span>${esc(labels[product.shade])}</span><bdi>${esc(product.fit)}</bdi><bdi class="denim-size">32/32</bdi></p>
+      <p>${esc(fibers)}</p>
+      <small><bdi>${esc(product.sku)}</bdi></small>
+      ${denimPrice(product, labels)}
+      <div class="denim-links">${contacts}</div>
+    </article>`;
+  }).join('');
+  return filtered.length > 0;
+}
+$('denim-offers').dataset.ready = 'true';
+render();
 </script></html>
