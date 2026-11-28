@@ -1384,7 +1384,7 @@ const denimDiscount = 30;
 const denimOffers = [
   { name: 'Marcus Mavi Pro', sku: '00351A1734', media: 'marcus', fit: 'Slim Straight', shade: 'indigo', fibers: { cotton: 95, elastomultiester: 4, elastane: 1 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
   { name: '177 Comfort', sku: '0017783046', media: 'comfort', fit: 'Regular Straight', shade: 'black', fibers: { cotton: 98, elastane: 2 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
-  { name: 'Toronto Street', sku: '0010289-A4009', media: 'toronto', mediaRevision: 2, fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
+  { name: 'Toronto Street', sku: '0010289-A4009', media: 'toronto', mediaRevision: 3, fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 5000, regularMinor: null, currency: 'USD' },
 ];
 const denimLabels = {
   uz: { title: 'Avantajli mahsulotlar', checking: '32/32 o‘lchamning mavjudligini so‘rang.', ask: '32/32 o‘lchamda 1 dona bormi?', offer: 'Aksiya narxi', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
@@ -1395,7 +1395,8 @@ const denimLabels = {
   ar: { title: 'عروض الجينز', checking: 'استفسر عن توفّر المقاس 32/32.', ask: 'هل تتوفر قطعة واحدة بالمقاس 32/32؟', offer: 'سعر العرض', available: 'السعر والتوفّر عند الاستفسار.', indigo: 'أزرق نيلي باهت', black: 'أسود', navy: 'أزرق داكن', cotton: 'قطن', elastomultiester: 'إلاستومولتيستر', elastane: 'إيلاستان' },
 };
 function denimMoney(product, minor) {
-  const formatter = new Intl.NumberFormat(locale, {
+  const priceLocale = locale === 'uz' && product.currency === 'USD' ? 'en-US' : locale;
+  const formatter = new Intl.NumberFormat(priceLocale, {
     style: 'currency', currency: product.currency, currencyDisplay: 'narrowSymbol',
     trailingZeroDisplay: 'stripIfInteger'
   });
