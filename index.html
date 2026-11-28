@@ -1,4 +1,601 @@
 <!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Layleshop — Global Marketplace</title><link rel="icon" type="image/webp" href="./layleshop-logo.webp"><style>
-*{box-sizing:border-box}body{margin:0;background:#f8f7f4;color:#213b33;font:15px system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 15px;background:#155942;color:white}button:hover{filter:brightness(.92)}button.alt{background:#f2ece8;color:#213b33}header{background:white;border-bottom:1px solid #e6e5df;position:sticky;top:0;z-index:3}.top{background:#154c3c;color:white;text-align:center;padding:8px;font-size:12px;letter-spacing:1px}.nav{max-width:1250px;margin:auto;display:flex;align-items:center;gap:16px;padding:18px 20px;flex-wrap:wrap}.logo{font-size:30px;font-weight:800;letter-spacing:4px;color:#ae3156;display:flex;align-items:center;gap:7px}.logo img{display:block;width:44px;height:44px;flex:none;border-radius:50%;background:#174d40}.search{flex:1;min-width:180px;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fafafa}.nav button{background:#f4f1ed;color:#254536}.wrap{max-width:1250px;margin:auto;padding:22px}.hero{background:#174d40;color:white;border-radius:22px;padding:48px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden}.hero h1{font: clamp(34px,5vw,65px) Georgia,serif;margin:8px 0 14px;max-width:650px}.hero p{color:#d5e6d8}.hero button{background:#e5bf88;color:#1b3b31;font-weight:bold}.hero svg{width:220px;max-width:30%;height:auto}.chips{display:flex;gap:9px;overflow:auto;padding:20px 0}.chips button{white-space:nowrap;background:white;color:#254536;border:1px solid #e4dfda}.chips .active{background:#174d40;color:white}.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h2{font-size:24px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}.product{background:white;border:1px solid #e8e3dc;border-radius:16px;overflow:hidden;position:relative}.art{height:190px;display:grid;place-items:center}.art svg{width:80%;height:85%}.info{padding:16px}.info h3{margin:6px 0;font-size:17px}.muted{color:#69766e;font-size:13px}.price{font-weight:800;font-size:22px;margin:12px 0}.heart{position:absolute;right:10px;top:10px;background:white;color:#b52c55;font-size:20px;padding:5px 11px}.info button:last-child{width:100%}.panel{background:white;padding:22px;border-radius:16px;margin:20px 0;border:1px solid #e4dfda}.hidden{display:none!important}input,select{padding:10px;border:1px solid #d7d9d3;border-radius:8px;max-width:100%}form{display:flex;flex-wrap:wrap;gap:10px}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:12px;border-bottom:1px solid #eee}footer{text-align:center;padding:30px;color:#68756c}.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #eee}.notice{background:#f4ede3;padding:12px;border-radius:8px}#toast{position:fixed;bottom:20px;right:20px;background:#164d40;color:white;padding:14px;border-radius:10px;z-index:5} @media(max-width:600px){.wrap{padding:12px}.nav{padding:12px;gap:7px}.nav button{padding:8px}.logo{font-size:22px;letter-spacing:1px}.logo img{width:36px;height:36px}.search{order:2;flex-basis:100%}.hero{padding:25px}.hero svg{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.art{height:140px}.info{padding:10px}.info h3{font-size:14px}.price{font-size:18px}.panel{padding:12px}td,th{padding:6px;font-size:12px}}
-</style><header><div class="top">Layleshop · ONE WORLD. ONE MARKET. · SINOV VERSIYASI</div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><input class="search" id="q" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')">Do‘kon</button><button onclick="show('favorites')">♡</button><button onclick="show('cart')">Savatcha <b id="count">0</b></button><button onclick="show('account')">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small>FROM TÜRKİYE TO THE WORLD</small><h1>Bir dunyo.<br>Bir bozor.</h1><p>Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})">Xaridni boshlash →</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2>Tanlangan mahsulotlar</h2><select id="sort"><option value="default">Tavsiya etilgan</option><option value="low">Narx: arzonidan</option><option value="high">Narx: qimmatidan</option></select></div><div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2>Sevimlilar</h2><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2>Savatcha</h2><div id="cartlist"></div><h2 id="total"></h2><p class="notice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()">Sinov buyurtmasini berish</button></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')">Xaridor</button><button onclick="tab('seller')">Sotuvchi</button><button onclick="tab('admin')">Administrator</button></div><div id="buyer" class="panel"><h2>Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2>Sotuvchi kabineti</h2><p>Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required placeholder="Mahsulot nomi"><input name="brand" required placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required placeholder="USD"><select name="cat" id="sellerCat"></select><button>Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2>Administrator paneli</h2><p id="stats"></p><p class="notice">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3>Buyurtmalar</h3><div id="adminorders"></div></div></section></main><footer>Layleshop © 2026 · Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</footer><div id="toast" class="hidden"></div><script>
-const seed=[['Paxta peştemal','Anatolia Home',24,'Uy tekstili','towel'],['Minimalistik ro‘mol','Lale Studio',19,'Ayollar','scarf'],['Klassik jinsi shim','Denim Türkiye',39,'Erkaklar','jeans'],['Charm sumka','Marmara Atelier',49,'Aksessuarlar','bag'],['Bolalar paxta to‘plami','Mini Cotton',29,'Bolalar','shirt'],['Parvarish to‘plami','Botanik',26,'Kosmetika','bottle'],['Dekorativ yostiq jildi','Anatolia Home',22,'Uy tekstili','pillow'],['Premium ko‘ylak','Lale Studio',45,'Ayollar','shirt']].map((a,i)=>({id:i+1,name:a[0],brand:a[1],price:a[2],cat:a[3],art:a[4],approved:true}));const cats=['Barchasi','Ayollar','Erkaklar','Bolalar','Uy tekstili','Kosmetika','Aksessuarlar'];let state;try{state=JSON.parse(localStorage.getItem('layle-v1'))}catch{}if(!state)state={products:seed,cart:{},favorites:[],orders:[]};let category='Barchasi';const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const money=n=>'$'+Number(n).toFixed(2);function save(){try{localStorage.setItem('layle-v1',JSON.stringify(state))}catch{}render()}function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(window.t);window.t=setTimeout(()=>$('toast').classList.add('hidden'),2200)}function show(id){['catalog','favorites','cart','account'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render();window.scrollTo(0,0)}function tab(id){['buyer','seller','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render()}function art(p){let colors={towel:'#d7b791',scarf:'#a75b70',jeans:'#355b7b',bag:'#a26d4a',shirt:'#c6a7a0',bottle:'#729d85',pillow:'#d3a25f'};let paths={towel:'<rect x="35" y="30" width="130" height="105" rx="6"/><path d="M35 53H165M35 64H165M35 110H165" stroke="#fff" stroke-width="5"/>',scarf:'<path d="M40 25Q170 5 150 80L165 145Q100 120 40 150L55 80Z"/><path d="M55 80Q100 65 150 80" stroke="#fff" fill="none"/>',jeans:'<path d="M55 20H145L160 150H115L100 65L85 150H40Z"/>',bag:'<path d="M40 55H160L175 145H25Z"/><path d="M65 55V35Q100 0 135 35V55" stroke="#80512f" stroke-width="9" fill="none"/>',shirt:'<path d="M65 25L35 35L12 78L46 95L60 70V150H140V70L154 95L188 78L165 35L135 25Q100 55 65 25Z"/>',bottle:'<rect x="65" y="45" width="70" height="105" rx="12"/><rect x="79" y="20" width="42" height="32" rx="4" fill="#344c40"/><rect x="76" y="80" width="48" height="34" fill="#fff"/>',pillow:'<rect x="35" y="25" width="130" height="130" rx="20"/><path d="M100 40L150 90L100 140L50 90Z" fill="none" stroke="#fff" stroke-width="5"/>'};return `<div class="art" style="background:#f0eae1"><svg viewBox="0 0 200 170" fill="${colors[p.art]||'#94a89b'}">${paths[p.art]||paths.bag}</svg></div>`}function card(p){return `<article class="product">${art(p)}<button class="heart" onclick="fav(${p.id})">${state.favorites.includes(p.id)?'♥':'♡'}</button><div class="info"><span class="muted">${esc(p.brand)} · Türkiye</span><h3>${esc(p.name)}</h3><span class="muted">Buyurtma asosida · Namuna</span><div class="price">${money(p.price)}</div><button onclick="add(${p.id})">Savatchaga qo‘shish</button></div></article>`}function fav(id){state.favorites=state.favorites.includes(id)?state.favorites.filter(x=>x!==id):[...state.favorites,id];save()}function add(id){state.cart[id]=(state.cart[id]||0)+1;save();toast('Savatchaga qo‘shildi')}function qty(id,d){state.cart[id]=(state.cart[id]||0)+d;if(state.cart[id]<=0)delete state.cart[id];save()}function approve(id){let p=state.products.find(p=>p.id===id);if(p)p.approved=true;save()}function remove(id){state.products=state.products.filter(p=>p.id!==id);delete state.cart[id];save()}function checkout(){let items=state.products.filter(p=>state.cart[p.id]);if(!items.length)return toast('Savatcha bo‘sh');state.orders.push({id:Date.now(),total:items.reduce((s,p)=>s+p.price*state.cart[p.id],0),names:items.map(p=>p.name+' × '+state.cart[p.id]).join(', ')});state.cart={};save();show('account');tab('buyer');toast('Sinov buyurtmasi yaratildi')}function render(){let q=$('q').value.toLowerCase();let list=state.products.filter(p=>p.approved&&(category==='Barchasi'||p.cat===category)&&(p.name+' '+p.brand+' '+p.cat).toLowerCase().includes(q));if($('sort').value==='low')list.sort((a,b)=>a.price-b.price);if($('sort').value==='high')list.sort((a,b)=>b.price-a.price);$('cats').innerHTML=cats.map((c,i)=>`<button class="${c===category?'active':''}" onclick="category=cats[${i}];render()">${c}</button>`).join('');$('products').innerHTML=list.map(card).join('')||'<p>Mahsulot topilmadi.</p>';$('favlist').innerHTML=state.products.filter(p=>p.approved&&state.favorites.includes(p.id)).map(card).join('')||'<p>Sevimlilar hozircha bo‘sh.</p>';$('count').textContent=Object.values(state.cart).reduce((a,b)=>a+b,0);let cp=state.products.filter(p=>state.cart[p.id]);$('cartlist').innerHTML=cp.map(p=>`<div class="line"><b>${esc(p.name)}</b><span>${money(p.price)}</span><span><button class="alt" onclick="qty(${p.id},-1)">−</button> ${state.cart[p.id]} <button class="alt" onclick="qty(${p.id},1)">+</button></span></div>`).join('')||'<p>Savatcha bo‘sh.</p>';$('total').textContent='Jami: '+money(cp.reduce((s,p)=>s+p.price*state.cart[p.id],0));let orders=state.orders.map(o=>`<div class="line"><span>#${o.id} · ${esc(o.names)}</span><b>${money(o.total)} · Sinov</b></div>`).join('')||'<p>Buyurtmalar yo‘q.</p>';$('orders').innerHTML=orders;$('adminorders').innerHTML=orders;$('sellerlist').innerHTML=state.products.filter(p=>p.id>100).map(p=>`<div class="line">${esc(p.name)} · ${p.approved?'Tasdiqlangan':'Kutilmoqda'}</div>`).join('');$('stats').textContent=`Mahsulotlar: ${state.products.length} · Tasdiqlash kutilmoqda: ${state.products.filter(p=>!p.approved).length} · Buyurtmalar: ${state.orders.length}`;$('adminlist').innerHTML=state.products.map(p=>`<div class="line"><span>${esc(p.name)} · ${money(p.price)}</span><span>${p.approved?'Faol':`<button onclick="approve(${p.id})">Tasdiqlash</button>`} <button class="alt" onclick="remove(${p.id})">O‘chirish</button></span></div>`).join('')}$('sellerCat').innerHTML=cats.slice(1).map(c=>`<option>${c}</option>`).join('');$('addform').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);state.products.push({id:Date.now(),name:f.get('name'),brand:f.get('brand'),price:Number(f.get('price')),cat:f.get('cat'),art:'bag',approved:false});e.target.reset();save();toast('Tasdiqlash uchun yuborildi')};$('q').oninput=()=>{show('catalog');render()};$('sort').onchange=render;render();</script></html>
+#locale{flex:none;background:#fafafa;color:#213b33}
+*{box-sizing:border-box}body{margin:0;background:#f8f7f4;color:#213b33;font:15px system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 15px;background:#155942;color:white}button:hover{filter:brightness(.92)}button.alt{background:#f2ece8;color:#213b33}header{background:white;border-bottom:1px solid #e6e5df;position:sticky;top:0;z-index:3}.top{background:#154c3c;color:white;text-align:center;padding:8px;font-size:12px;letter-spacing:1px}.nav{max-width:1250px;margin:auto;display:flex;align-items:center;gap:16px;padding:18px 20px;flex-wrap:wrap}.logo{font-size:30px;font-weight:800;letter-spacing:4px;color:#ae3156;display:flex;align-items:center;gap:7px}.logo img{display:block;width:44px;height:44px;flex:none;border-radius:50%;background:#174d40}.search{flex:1;min-width:180px;padding:12px;border:1px solid #ddd;border-radius:10px;background:#fafafa}.nav button{background:#f4f1ed;color:#254536}.wrap{max-width:1250px;margin:auto;padding:22px}.hero{background:#174d40;color:white;border-radius:22px;padding:48px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow:hidden}.hero h1{font: clamp(34px,5vw,65px) Georgia,serif;margin:8px 0 14px;max-width:650px}.hero p{color:#d5e6d8}.hero button{background:#e5bf88;color:#1b3b31;font-weight:bold}.hero svg{width:220px;max-width:30%;height:auto}.chips{display:flex;gap:9px;overflow:auto;padding:20px 0}.chips button{white-space:nowrap;background:white;color:#254536;border:1px solid #e4dfda}.chips .active{background:#174d40;color:white}.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h2{font-size:24px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}.product{background:white;border:1px solid #e8e3dc;border-radius:16px;overflow:hidden;position:relative}.art{height:190px;display:grid;place-items:center}.art svg{width:80%;height:85%}.info{padding:16px}.info h3{margin:6px 0;font-size:17px}.muted{color:#69766e;font-size:13px}.price{font-weight:800;font-size:22px;margin:12px 0}.heart{position:absolute;inset-inline-end:10px;top:10px;background:white;color:#b52c55;font-size:20px;padding:5px 11px}.info button:last-child{width:100%}.panel{background:white;padding:22px;border-radius:16px;margin:20px 0;border:1px solid #e4dfda}.hidden{display:none!important}input,select{padding:10px;border:1px solid #d7d9d3;border-radius:8px;max-width:100%}form{display:flex;flex-wrap:wrap;gap:10px}table{width:100%;border-collapse:collapse}td,th{text-align:start;padding:12px;border-bottom:1px solid #eee}footer{text-align:center;padding:30px;color:#68756c}.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #eee}.notice{background:#f4ede3;padding:12px;border-radius:8px}#toast{position:fixed;bottom:20px;right:20px;background:#164d40;color:white;padding:14px;border-radius:10px;z-index:5} @media(max-width:600px){.wrap{padding:12px}.nav{padding:12px;gap:7px}.nav button{padding:8px}.logo{font-size:22px;letter-spacing:1px}.logo img{width:36px;height:36px}.search{order:2;flex-basis:100%}.hero{padding:25px}.hero svg{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.art{height:140px}.info{padding:10px}.info h3{font-size:14px}.price{font-size:18px}.panel{padding:12px}td,th{padding:6px;font-size:12px}}
+</style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small data-i18n="heroKicker">Turkiyadan butun dunyoga</small><h1><span data-i18n="heroLine1">Bir dunyo.</span><br><span data-i18n="heroLine2">Bir bozor.</span></h1><p data-i18n="heroText">Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})" data-i18n="start">Xaridni boshlash</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2 data-i18n="featured">Tanlangan mahsulotlar</h2><select id="sort" data-i18n-label="sort" aria-label="Saralash"><option value="default" data-i18n="recommended">Tavsiya etilgan</option><option value="low" data-i18n="low">Narx: arzonidan</option><option value="high" data-i18n="high">Narx: qimmatidan</option></select></div><div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2 data-i18n="favorites">Sevimlilar</h2><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2 data-i18n="cart">Savatcha</h2><div id="cartlist"></div><h2 id="total"></h2><p class="notice" data-i18n="shippingNotice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()" data-i18n="checkout">Sinov buyurtmasini berish</button></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')" data-i18n="buyer">Xaridor</button><button onclick="tab('seller')" data-i18n="seller">Sotuvchi</button><button onclick="tab('admin')" data-i18n="admin">Administrator</button></div><div id="buyer" class="panel"><h2 data-i18n="myOrders">Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2 data-i18n="sellerPanel">Sotuvchi kabineti</h2><p data-i18n="sellerHint">Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required data-i18n-placeholder="productName" data-i18n-label="productName" placeholder="Mahsulot nomi"><input name="brand" required data-i18n-placeholder="brand" data-i18n-label="brand" placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required data-i18n-placeholder="price" data-i18n-label="price" placeholder="Narx (USD)"><select name="cat" id="sellerCat" data-i18n-label="category" aria-label="Toifa"></select><button data-i18n="addProduct">Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2 data-i18n="adminPanel">Administrator paneli</h2><p id="stats"></p><p class="notice" data-i18n="adminHint">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3 data-i18n="orders">Buyurtmalar</h3><div id="adminorders"></div></div></section></main><footer>Layleshop © 2026 · <span data-i18n="footer">Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</span></footer><div id="toast" class="hidden" role="status"></div><script>
+const messages = {
+  uz: {
+      "title": "Layleshop — Onlayn bozor",
+      "tagline": "Bir dunyo. Bir bozor. · Sinov versiyasi",
+      "language": "Sayt tili",
+      "search": "Mahsulot yoki brend qidiring…",
+      "shop": "Do‘kon",
+      "favorites": "Sevimlilar",
+      "favoriteAdd": "Sevimlilarga qo‘shish",
+      "favoriteRemove": "Sevimlilardan olib tashlash",
+      "cart": "Savatcha",
+      "account": "Kabinet",
+      "heroKicker": "Turkiyadan butun dunyoga",
+      "heroLine1": "Bir dunyo.",
+      "heroLine2": "Bir bozor.",
+      "heroText": "Turkiya mahsulotlari · Chegaralarsiz xarid",
+      "start": "Xaridni boshlash",
+      "featured": "Tanlangan mahsulotlar",
+      "sort": "Saralash",
+      "recommended": "Tavsiya etilgan",
+      "low": "Narx: arzonidan",
+      "high": "Narx: qimmatidan",
+      "shippingNotice": "Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.",
+      "checkout": "Sinov buyurtmasini berish",
+      "buyer": "Xaridor",
+      "seller": "Sotuvchi",
+      "admin": "Administrator",
+      "myOrders": "Mening buyurtmalarim",
+      "sellerPanel": "Sotuvchi kabineti",
+      "sellerHint": "Sinov katalogiga mahsulot qo‘shing.",
+      "productName": "Mahsulot nomi",
+      "brand": "Brend",
+      "price": "Narx (USD)",
+      "category": "Toifa",
+      "addProduct": "Mahsulot qo‘shish",
+      "adminPanel": "Administrator paneli",
+      "adminHint": "Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.",
+      "orders": "Buyurtmalar",
+      "footer": "Interaktiv demo · Haqiqiy to‘lovlar mavjud emas",
+      "country": "Turkiya",
+      "sample": "Buyurtma asosida · Namuna",
+      "addCart": "Savatchaga qo‘shish",
+      "addedCart": "Savatchaga qo‘shildi",
+      "emptyCart": "Savatcha bo‘sh.",
+      "orderCreated": "Sinov buyurtmasi yaratildi",
+      "noProducts": "Mahsulot topilmadi.",
+      "noFavorites": "Sevimlilar hozircha bo‘sh.",
+      "total": "Jami",
+      "testOrder": "Sinov",
+      "noOrders": "Buyurtmalar yo‘q.",
+      "approved": "Tasdiqlangan",
+      "pending": "Kutilmoqda",
+      "productCount": "Mahsulotlar",
+      "pendingCount": "Tasdiqlash kutilmoqda",
+      "active": "Faol",
+      "approve": "Tasdiqlash",
+      "remove": "O‘chirish",
+      "submitted": "Tasdiqlash uchun yuborildi",
+      "decrease": "Miqdorni kamaytirish",
+      "increase": "Miqdorni oshirish",
+      "catAll": "Barchasi",
+      "catWomen": "Ayollar",
+      "catMen": "Erkaklar",
+      "catKids": "Bolalar",
+      "catHome": "Uy tekstili",
+      "catCosmetics": "Kosmetika",
+      "catAccessories": "Aksessuarlar",
+      "item1": "Paxta peştemal",
+      "item2": "Minimalistik ro‘mol",
+      "item3": "Klassik jinsi shim",
+      "item4": "Charm sumka",
+      "item5": "Bolalar paxta to‘plami",
+      "item6": "Parvarish to‘plami",
+      "item7": "Dekorativ yostiq jildi",
+      "item8": "Premium ko‘ylak"
+  },
+  tr: {
+      "title": "Layleshop — Online Pazar Yeri",
+      "tagline": "Tek dünya. Tek pazar. · Demo sürümü",
+      "language": "Site dili",
+      "search": "Ürün veya marka arayın…",
+      "shop": "Mağaza",
+      "favorites": "Favoriler",
+      "favoriteAdd": "Favorilere ekle",
+      "favoriteRemove": "Favorilerden çıkar",
+      "cart": "Sepet",
+      "account": "Hesap",
+      "heroKicker": "Türkiye’den dünyaya",
+      "heroLine1": "Tek dünya.",
+      "heroLine2": "Tek pazar.",
+      "heroText": "Türkiye’den ürünler · Sınırları aşan alışveriş",
+      "start": "Alışverişe başla",
+      "featured": "Öne çıkan ürünler",
+      "sort": "Sıralama",
+      "recommended": "Önerilen",
+      "low": "En düşük fiyat",
+      "high": "En yüksek fiyat",
+      "shippingNotice": "Kargo ve gümrük ücretleri dahil değildir. Bu bir deneme siparişidir.",
+      "checkout": "Deneme siparişi ver",
+      "buyer": "Alıcı",
+      "seller": "Satıcı",
+      "admin": "Yönetici",
+      "myOrders": "Siparişlerim",
+      "sellerPanel": "Satıcı paneli",
+      "sellerHint": "Deneme kataloğuna ürün ekleyin.",
+      "productName": "Ürün adı",
+      "brand": "Marka",
+      "price": "Fiyat (USD)",
+      "category": "Kategori",
+      "addProduct": "Ürün ekle",
+      "adminPanel": "Yönetici paneli",
+      "adminHint": "Demo: paneller parola korumalı değildir.",
+      "orders": "Siparişler",
+      "footer": "Etkileşimli demo · Gerçek ödeme alınmaz",
+      "country": "Türkiye",
+      "sample": "Sipariş üzerine · Örnek",
+      "addCart": "Sepete ekle",
+      "addedCart": "Sepete eklendi",
+      "emptyCart": "Sepet boş.",
+      "orderCreated": "Deneme siparişi oluşturuldu",
+      "noProducts": "Ürün bulunamadı.",
+      "noFavorites": "Henüz favori ürün yok.",
+      "total": "Toplam",
+      "testOrder": "Deneme",
+      "noOrders": "Henüz sipariş yok.",
+      "approved": "Onaylandı",
+      "pending": "Beklemede",
+      "productCount": "Ürünler",
+      "pendingCount": "Onay bekleyenler",
+      "active": "Aktif",
+      "approve": "Onayla",
+      "remove": "Sil",
+      "submitted": "Onaya gönderildi",
+      "decrease": "Miktarı azalt",
+      "increase": "Miktarı artır",
+      "catAll": "Tümü",
+      "catWomen": "Kadın",
+      "catMen": "Erkek",
+      "catKids": "Çocuk",
+      "catHome": "Ev tekstili",
+      "catCosmetics": "Kozmetik",
+      "catAccessories": "Aksesuar",
+      "item1": "Pamuklu peştemal",
+      "item2": "Sade eşarp",
+      "item3": "Klasik kot pantolon",
+      "item4": "Deri çanta",
+      "item5": "Çocuk pamuklu takımı",
+      "item6": "Bakım seti",
+      "item7": "Dekoratif yastık kılıfı",
+      "item8": "Premium elbise"
+  },
+  en: {
+      "title": "Layleshop — Online Marketplace",
+      "tagline": "One world. One market. · Demo version",
+      "language": "Site language",
+      "search": "Search for products or brands…",
+      "shop": "Shop",
+      "favorites": "Favorites",
+      "favoriteAdd": "Add to favorites",
+      "favoriteRemove": "Remove from favorites",
+      "cart": "Cart",
+      "account": "Account",
+      "heroKicker": "From Türkiye to the world",
+      "heroLine1": "One world.",
+      "heroLine2": "One market.",
+      "heroText": "Products from Türkiye · Shopping across borders",
+      "start": "Start shopping",
+      "featured": "Featured products",
+      "sort": "Sort",
+      "recommended": "Recommended",
+      "low": "Price: low to high",
+      "high": "Price: high to low",
+      "shippingNotice": "Shipping and customs fees are excluded. This is a test order.",
+      "checkout": "Place a test order",
+      "buyer": "Buyer",
+      "seller": "Seller",
+      "admin": "Administrator",
+      "myOrders": "My orders",
+      "sellerPanel": "Seller dashboard",
+      "sellerHint": "Add a product to the demo catalog.",
+      "productName": "Product name",
+      "brand": "Brand",
+      "price": "Price (USD)",
+      "category": "Category",
+      "addProduct": "Add product",
+      "adminPanel": "Admin dashboard",
+      "adminHint": "Demo: dashboards are not password-protected.",
+      "orders": "Orders",
+      "footer": "Interactive demo · No real payments",
+      "country": "Türkiye",
+      "sample": "Made to order · Sample",
+      "addCart": "Add to cart",
+      "addedCart": "Added to cart",
+      "emptyCart": "Your cart is empty.",
+      "orderCreated": "Test order placed",
+      "noProducts": "No products found.",
+      "noFavorites": "You have no favorites yet.",
+      "total": "Total",
+      "testOrder": "Test",
+      "noOrders": "No orders yet.",
+      "approved": "Approved",
+      "pending": "Pending",
+      "productCount": "Products",
+      "pendingCount": "Awaiting approval",
+      "active": "Active",
+      "approve": "Approve",
+      "remove": "Remove",
+      "submitted": "Submitted for approval",
+      "decrease": "Decrease quantity",
+      "increase": "Increase quantity",
+      "catAll": "All",
+      "catWomen": "Women",
+      "catMen": "Men",
+      "catKids": "Kids",
+      "catHome": "Home textiles",
+      "catCosmetics": "Cosmetics",
+      "catAccessories": "Accessories",
+      "item1": "Cotton peshtemal towel",
+      "item2": "Minimalist scarf",
+      "item3": "Classic jeans",
+      "item4": "Leather bag",
+      "item5": "Kids’ cotton set",
+      "item6": "Personal care set",
+      "item7": "Decorative cushion cover",
+      "item8": "Premium dress"
+  },
+  ru: {
+      "title": "Layleshop — Онлайн-маркетплейс",
+      "tagline": "Один мир. Один рынок. · Демо-версия",
+      "language": "Язык сайта",
+      "search": "Поиск товаров и брендов…",
+      "shop": "Магазин",
+      "favorites": "Избранное",
+      "favoriteAdd": "Добавить в избранное",
+      "favoriteRemove": "Удалить из избранного",
+      "cart": "Корзина",
+      "account": "Кабинет",
+      "heroKicker": "Из Турции по всему миру",
+      "heroLine1": "Один мир.",
+      "heroLine2": "Один рынок.",
+      "heroText": "Товары из Турции · Покупки без границ",
+      "start": "Начать покупки",
+      "featured": "Рекомендуемые товары",
+      "sort": "Сортировка",
+      "recommended": "Рекомендуемые",
+      "low": "Сначала дешевле",
+      "high": "Сначала дороже",
+      "shippingNotice": "Доставка и таможенные сборы не включены. Это тестовый заказ.",
+      "checkout": "Оформить тестовый заказ",
+      "buyer": "Покупатель",
+      "seller": "Продавец",
+      "admin": "Администратор",
+      "myOrders": "Мои заказы",
+      "sellerPanel": "Кабинет продавца",
+      "sellerHint": "Добавьте товар в демокаталог.",
+      "productName": "Название товара",
+      "brand": "Бренд",
+      "price": "Цена (USD)",
+      "category": "Категория",
+      "addProduct": "Добавить товар",
+      "adminPanel": "Панель администратора",
+      "adminHint": "Демо: кабинеты не защищены паролем.",
+      "orders": "Заказы",
+      "footer": "Интерактивное демо · Реальных платежей нет",
+      "country": "Турция",
+      "sample": "Под заказ · Пример",
+      "addCart": "В корзину",
+      "addedCart": "Добавлено в корзину",
+      "emptyCart": "Корзина пуста.",
+      "orderCreated": "Тестовый заказ создан",
+      "noProducts": "Товары не найдены.",
+      "noFavorites": "В избранном пока ничего нет.",
+      "total": "Итого",
+      "testOrder": "Тест",
+      "noOrders": "Заказов пока нет.",
+      "approved": "Одобрено",
+      "pending": "На рассмотрении",
+      "productCount": "Товары",
+      "pendingCount": "Ожидают одобрения",
+      "active": "Активно",
+      "approve": "Одобрить",
+      "remove": "Удалить",
+      "submitted": "Отправлено на одобрение",
+      "decrease": "Уменьшить количество",
+      "increase": "Увеличить количество",
+      "catAll": "Все",
+      "catWomen": "Женщинам",
+      "catMen": "Мужчинам",
+      "catKids": "Детям",
+      "catHome": "Домашний текстиль",
+      "catCosmetics": "Косметика",
+      "catAccessories": "Аксессуары",
+      "item1": "Хлопковое полотенце пештемаль",
+      "item2": "Платок в стиле минимализм",
+      "item3": "Классические джинсы",
+      "item4": "Кожаная сумка",
+      "item5": "Детский хлопковый комплект",
+      "item6": "Набор для ухода",
+      "item7": "Декоративный чехол для подушки",
+      "item8": "Платье премиум-класса"
+  },
+  de: {
+      "title": "Layleshop — Online-Marktplatz",
+      "tagline": "Eine Welt. Ein Marktplatz. · Demoversion",
+      "language": "Seitensprache",
+      "search": "Produkte oder Marken suchen…",
+      "shop": "Shop",
+      "favorites": "Merkliste",
+      "favoriteAdd": "Zur Merkliste hinzufügen",
+      "favoriteRemove": "Von der Merkliste entfernen",
+      "cart": "Warenkorb",
+      "account": "Konto",
+      "heroKicker": "Aus der Türkei in die Welt",
+      "heroLine1": "Eine Welt.",
+      "heroLine2": "Ein Marktplatz.",
+      "heroText": "Produkte aus der Türkei · Einkaufen über Grenzen hinweg",
+      "start": "Jetzt einkaufen",
+      "featured": "Ausgewählte Produkte",
+      "sort": "Sortierung",
+      "recommended": "Empfohlen",
+      "low": "Niedrigster Preis zuerst",
+      "high": "Höchster Preis zuerst",
+      "shippingNotice": "Versandkosten und Zollgebühren sind nicht enthalten. Dies ist eine Testbestellung.",
+      "checkout": "Testbestellung aufgeben",
+      "buyer": "Käufer",
+      "seller": "Verkäufer",
+      "admin": "Administrator",
+      "myOrders": "Meine Bestellungen",
+      "sellerPanel": "Verkäuferbereich",
+      "sellerHint": "Fügen Sie dem Demokatalog ein Produkt hinzu.",
+      "productName": "Produktname",
+      "brand": "Marke",
+      "price": "Preis (USD)",
+      "category": "Kategorie",
+      "addProduct": "Produkt hinzufügen",
+      "adminPanel": "Administrationsbereich",
+      "adminHint": "Demo: Kontobereiche sind nicht passwortgeschützt.",
+      "orders": "Bestellungen",
+      "footer": "Interaktive Demo · Keine echten Zahlungen",
+      "country": "Türkei",
+      "sample": "Auf Bestellung · Muster",
+      "addCart": "In den Warenkorb",
+      "addedCart": "Zum Warenkorb hinzugefügt",
+      "emptyCart": "Ihr Warenkorb ist leer.",
+      "orderCreated": "Testbestellung aufgegeben",
+      "noProducts": "Keine Produkte gefunden.",
+      "noFavorites": "Ihre Merkliste ist leer.",
+      "total": "Gesamtsumme",
+      "testOrder": "Test",
+      "noOrders": "Noch keine Bestellungen.",
+      "approved": "Genehmigt",
+      "pending": "Ausstehend",
+      "productCount": "Produkte",
+      "pendingCount": "Warten auf Freigabe",
+      "active": "Aktiv",
+      "approve": "Genehmigen",
+      "remove": "Entfernen",
+      "submitted": "Zur Genehmigung eingereicht",
+      "decrease": "Menge verringern",
+      "increase": "Menge erhöhen",
+      "catAll": "Alle",
+      "catWomen": "Damen",
+      "catMen": "Herren",
+      "catKids": "Kinder",
+      "catHome": "Heimtextilien",
+      "catCosmetics": "Kosmetik",
+      "catAccessories": "Accessoires",
+      "item1": "Hamamtuch aus Baumwolle",
+      "item2": "Schlichtes Tuch",
+      "item3": "Klassische Jeans",
+      "item4": "Ledertasche",
+      "item5": "Kinder-Set aus Baumwolle",
+      "item6": "Pflegeset",
+      "item7": "Dekorativer Kissenbezug",
+      "item8": "Premium-Kleid"
+  },
+  ar: {
+      "title": "Layleshop — سوق إلكتروني",
+      "tagline": "عالم واحد. سوق واحد. · نسخة تجريبية",
+      "language": "لغة الموقع",
+      "search": "ابحث عن منتج أو علامة تجارية…",
+      "shop": "المتجر",
+      "favorites": "المفضلة",
+      "favoriteAdd": "أضف إلى المفضلة",
+      "favoriteRemove": "إزالة من المفضلة",
+      "cart": "السلة",
+      "account": "الحساب",
+      "heroKicker": "من تركيا إلى العالم",
+      "heroLine1": "عالم واحد.",
+      "heroLine2": "سوق واحد.",
+      "heroText": "منتجات من تركيا · تسوّق بلا حدود",
+      "start": "ابدأ التسوق",
+      "featured": "منتجات مختارة",
+      "sort": "الترتيب",
+      "recommended": "الموصى بها",
+      "low": "السعر: من الأقل إلى الأعلى",
+      "high": "السعر: من الأعلى إلى الأقل",
+      "shippingNotice": "رسوم الشحن والجمارك غير مشمولة. هذا طلب تجريبي.",
+      "checkout": "قدّم طلبًا تجريبيًا",
+      "buyer": "المشتري",
+      "seller": "البائع",
+      "admin": "المسؤول",
+      "myOrders": "طلباتي",
+      "sellerPanel": "لوحة البائع",
+      "sellerHint": "أضف منتجًا إلى الكتالوج التجريبي.",
+      "productName": "اسم المنتج",
+      "brand": "العلامة التجارية",
+      "price": "السعر (USD)",
+      "category": "الفئة",
+      "addProduct": "أضف منتجًا",
+      "adminPanel": "لوحة المسؤول",
+      "adminHint": "نسخة تجريبية: لوحات الحسابات غير محمية بكلمة مرور.",
+      "orders": "الطلبات",
+      "footer": "عرض تفاعلي تجريبي · لا مدفوعات حقيقية",
+      "country": "تركيا",
+      "sample": "حسب الطلب · نموذج",
+      "addCart": "أضف إلى السلة",
+      "addedCart": "تمت الإضافة إلى السلة",
+      "emptyCart": "سلتك فارغة.",
+      "orderCreated": "تم تقديم الطلب التجريبي",
+      "noProducts": "لم يتم العثور على منتجات.",
+      "noFavorites": "لا توجد منتجات في المفضلة بعد.",
+      "total": "الإجمالي",
+      "testOrder": "تجريبي",
+      "noOrders": "لا توجد طلبات بعد.",
+      "approved": "تمت الموافقة",
+      "pending": "قيد المراجعة",
+      "productCount": "المنتجات",
+      "pendingCount": "بانتظار الموافقة",
+      "active": "نشط",
+      "approve": "موافقة",
+      "remove": "إزالة",
+      "submitted": "تم الإرسال للمراجعة",
+      "decrease": "قلّل الكمية",
+      "increase": "زِد الكمية",
+      "catAll": "الكل",
+      "catWomen": "النساء",
+      "catMen": "الرجال",
+      "catKids": "الأطفال",
+      "catHome": "المنسوجات المنزلية",
+      "catCosmetics": "مستحضرات التجميل",
+      "catAccessories": "الإكسسوارات",
+      "item1": "منشفة حمام قطنية",
+      "item2": "وشاح بسيط",
+      "item3": "جينز كلاسيكي",
+      "item4": "حقيبة جلدية",
+      "item5": "طقم أطفال قطني",
+      "item6": "مجموعة العناية الشخصية",
+      "item7": "غطاء وسادة للزينة",
+      "item8": "فستان فاخر"
+  }
+};
+
+const seed=[['Paxta peştemal','Anatolia Home',24,'Uy tekstili','towel'],['Minimalistik ro‘mol','Lale Studio',19,'Ayollar','scarf'],['Klassik jinsi shim','Denim Türkiye',39,'Erkaklar','jeans'],['Charm sumka','Marmara Atelier',49,'Aksessuarlar','bag'],['Bolalar paxta to‘plami','Mini Cotton',29,'Bolalar','shirt'],['Parvarish to‘plami','Botanik',26,'Kosmetika','bottle'],['Dekorativ yostiq jildi','Anatolia Home',22,'Uy tekstili','pillow'],['Premium ko‘ylak','Lale Studio',45,'Ayollar','shirt']].map((a,i)=>({id:i+1,name:a[0],brand:a[1],price:a[2],cat:a[3],art:a[4],approved:true}));const cats=['Barchasi','Ayollar','Erkaklar','Bolalar','Uy tekstili','Kosmetika','Aksessuarlar'];let state;try{state=JSON.parse(localStorage.getItem('layle-v1'))}catch{}if(!state)state={products:seed,cart:{},favorites:[],orders:[]};let category='Barchasi';const $=id=>document.getElementById(id);const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const localeKey = 'layleshop-language';
+let locale = 'uz';
+try {
+  const storedLocale = localStorage.getItem(localeKey);
+  if (Object.hasOwn(messages, storedLocale)) locale = storedLocale;
+} catch {}
+const t = key => messages[locale][key];
+const categoryKeys = ["catAll", "catWomen", "catMen", "catKids", "catHome", "catCosmetics", "catAccessories"];
+const categories = Object.fromEntries(cats.map((cat, index) => [cat, categoryKeys[index]]));
+const categoryName = cat => t(categories[cat]) ?? cat;
+function productName(product) {
+  const original = seed[product.id - 1];
+  return original && original.name === product.name ? t('item' + product.id) : product.name;
+}
+const money = amount => '$' + Number(amount).toFixed(2);
+const fold = value => value.toLocaleLowerCase(locale).replace(/[‘’ʻʼ']/g, "'");
+function applyLanguage() {
+  document.documentElement.lang = locale;
+  document.documentElement.dir = locale === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('title');
+  $('locale').value = locale;
+  document.querySelectorAll('[data-i18n]').forEach(node => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(node => {
+    node.placeholder = t(node.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll('[data-i18n-label]').forEach(node => {
+    node.setAttribute('aria-label', t(node.dataset.i18nLabel));
+  });
+  const selectedCategory = $('sellerCat').value;
+  $('sellerCat').replaceChildren(...cats.slice(1).map(cat => new Option(categoryName(cat), cat)));
+  if (selectedCategory) $('sellerCat').value = selectedCategory;
+  $('toast').classList.add('hidden');
+  render();
+}
+$('locale').onchange = event => {
+  locale = event.target.value;
+  try { localStorage.setItem(localeKey, locale); } catch {}
+  applyLanguage();
+};
+function save(){try{localStorage.setItem('layle-v1',JSON.stringify(state))}catch{}render()}function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(window.t);window.t=setTimeout(()=>$('toast').classList.add('hidden'),2200)}function show(id){['catalog','favorites','cart','account'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render();window.scrollTo(0,0)}function tab(id){['buyer','seller','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render()}function art(p){let colors={towel:'#d7b791',scarf:'#a75b70',jeans:'#355b7b',bag:'#a26d4a',shirt:'#c6a7a0',bottle:'#729d85',pillow:'#d3a25f'};let paths={towel:'<rect x="35" y="30" width="130" height="105" rx="6"/><path d="M35 53H165M35 64H165M35 110H165" stroke="#fff" stroke-width="5"/>',scarf:'<path d="M40 25Q170 5 150 80L165 145Q100 120 40 150L55 80Z"/><path d="M55 80Q100 65 150 80" stroke="#fff" fill="none"/>',jeans:'<path d="M55 20H145L160 150H115L100 65L85 150H40Z"/>',bag:'<path d="M40 55H160L175 145H25Z"/><path d="M65 55V35Q100 0 135 35V55" stroke="#80512f" stroke-width="9" fill="none"/>',shirt:'<path d="M65 25L35 35L12 78L46 95L60 70V150H140V70L154 95L188 78L165 35L135 25Q100 55 65 25Z"/>',bottle:'<rect x="65" y="45" width="70" height="105" rx="12"/><rect x="79" y="20" width="42" height="32" rx="4" fill="#344c40"/><rect x="76" y="80" width="48" height="34" fill="#fff"/>',pillow:'<rect x="35" y="25" width="130" height="130" rx="20"/><path d="M100 40L150 90L100 140L50 90Z" fill="none" stroke="#fff" stroke-width="5"/>'};return `<div class="art" style="background:#f0eae1"><svg viewBox="0 0 200 170" fill="${colors[p.art]||'#94a89b'}">${paths[p.art]||paths.bag}</svg></div>`}
+function card(product) {
+  const favorite = state.favorites.includes(product.id);
+  return `<article class="product">${art(product)}
+    <button class="heart" aria-label="${esc(t(favorite ? 'favoriteRemove' : 'favoriteAdd'))}" aria-pressed="${favorite}" onclick="fav(${product.id})">${favorite ? '♥' : '♡'}</button>
+    <div class="info"><span class="muted"><bdi>${esc(product.brand)}</bdi> · ${esc(t('country'))}</span>
+    <h3 dir="auto">${esc(productName(product))}</h3><span class="muted">${esc(t('sample'))}</span>
+    <div class="price"><bdi>${money(product.price)}</bdi></div>
+    <button onclick="add(${product.id})">${esc(t('addCart'))}</button></div></article>`;
+}
+
+function fav(id) {
+  state.favorites = state.favorites.includes(id) ? state.favorites.filter(value => value !== id) : [...state.favorites, id];
+  save();
+}
+function add(id) {
+  state.cart[id] = (state.cart[id] || 0) + 1;
+  save();
+  toast(t('addedCart'));
+}
+function qty(id, delta) {
+  state.cart[id] = (state.cart[id] || 0) + delta;
+  if (state.cart[id] <= 0) delete state.cart[id];
+  save();
+}
+function approve(id) {
+  const product = state.products.find(item => item.id === id);
+  if (product) product.approved = true;
+  save();
+}
+function remove(id) {
+  state.products = state.products.filter(product => product.id !== id);
+  delete state.cart[id];
+  save();
+}
+
+const cartProducts = () => state.products.filter(product => state.cart[product.id]);
+const cartTotal = products => products.reduce((total, product) => total + product.price * state.cart[product.id], 0);
+function checkout() {
+  const products = cartProducts();
+  if (!products.length) return toast(t('emptyCart'));
+  const items = products.map(({ id, name }) => ({ id, name, quantity: state.cart[id] }));
+  state.orders.push({
+    id: Date.now(),
+    total: cartTotal(products),
+    items,
+    names: items.map(item => item.name + ' × ' + item.quantity).join(', '),
+  });
+  state.cart = {};
+  save();
+  show('account');
+  tab('buyer');
+  toast(t('orderCreated'));
+}
+function orderNames(order) {
+  return order.items?.map(item => productName(item) + ' × ' + item.quantity).join(', ') ?? order.names;
+}
+
+const empty = key => `<p>${esc(t(key))}</p>`;
+function render() {
+  const query = fold($('q').value.trim());
+  const list = state.products.filter(product =>
+    product.approved && (category === 'Barchasi' || product.cat === category) &&
+    fold([productName(product), product.name, product.brand, categoryName(product.cat), product.cat].join(' ')).includes(query)
+  );
+  const sort = $('sort').value;
+  if (sort === 'low') list.sort((a, b) => a.price - b.price);
+  if (sort === 'high') list.sort((a, b) => b.price - a.price);
+
+  $('cats').innerHTML = cats.map((cat, index) =>
+    `<button class="${cat === category ? 'active' : ''}" aria-pressed="${cat === category}" onclick="category=cats[${index}];render()">${esc(categoryName(cat))}</button>`
+  ).join('');
+  $('products').innerHTML = list.map(card).join('') || empty('noProducts');
+  $('favlist').innerHTML = state.products.filter(product => product.approved && state.favorites.includes(product.id)).map(card).join('') || empty('noFavorites');
+  $('count').textContent = Object.values(state.cart).reduce((total, quantity) => total + quantity, 0);
+
+  const products = cartProducts();
+  $('cartlist').innerHTML = products.map(product =>
+    `<div class="line"><b dir="auto">${esc(productName(product))}</b><bdi>${money(product.price)}</bdi>
+    <span dir="ltr"><button class="alt" aria-label="${esc(t('decrease'))}" onclick="qty(${product.id},-1)">−</button>
+    ${state.cart[product.id]} <button class="alt" aria-label="${esc(t('increase'))}" onclick="qty(${product.id},1)">+</button></span></div>`
+  ).join('') || empty('emptyCart');
+  $('total').textContent = t('total') + ': ' + money(cartTotal(products));
+
+  const orders = state.orders.map(order =>
+    `<div class="line"><span><bdi>#${order.id}</bdi> · <bdi>${esc(orderNames(order))}</bdi></span>
+    <b><bdi>${money(order.total)}</bdi> · ${esc(t('testOrder'))}</b></div>`
+  ).join('') || empty('noOrders');
+  $('orders').innerHTML = orders;
+  $('adminorders').innerHTML = orders;
+  $('sellerlist').innerHTML = state.products.filter(product => product.id > 100).map(product =>
+    `<div class="line"><bdi>${esc(productName(product))}</bdi> · ${esc(t(product.approved ? 'approved' : 'pending'))}</div>`
+  ).join('');
+  const pending = state.products.filter(product => !product.approved).length;
+  $('stats').textContent = `${t('productCount')}: ${state.products.length} · ${t('pendingCount')}: ${pending} · ${t('orders')}: ${state.orders.length}`;
+  $('adminlist').innerHTML = state.products.map(product =>
+    `<div class="line"><span><bdi>${esc(productName(product))}</bdi> · <bdi>${money(product.price)}</bdi></span>
+    <span>${product.approved ? esc(t('active')) : `<button onclick="approve(${product.id})">${esc(t('approve'))}</button>`}
+    <button class="alt" onclick="remove(${product.id})">${esc(t('remove'))}</button></span></div>`
+  ).join('');
+}
+
+$('addform').onsubmit=e=>{e.preventDefault();let f=new FormData(e.target);state.products.push({id:Date.now(),name:f.get('name'),brand:f.get('brand'),price:Number(f.get('price')),cat:f.get('cat'),art:'bag',approved:false});e.target.reset();save();toast(t('submitted'))};$('q').oninput=()=>show('catalog');$('sort').onchange=render;applyLanguage();</script></html>
