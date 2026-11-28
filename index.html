@@ -94,6 +94,12 @@
 .denim-campaign-rate{border:1px solid #f5ce72;border-radius:6px;color:#ffe4a2;padding:4px 9px;font-weight:800}
 .denim-open{position:relative}
 .denim-campaign-stars{position:absolute;inset-block-start:8px;inset-inline-start:8px;z-index:1;display:flex;gap:2px;padding:4px 6px;border:1px solid #f4c86b;border-radius:6px;background:#501b3c;color:#ffd46a;font-size:14px;line-height:1;box-shadow:0 2px 7px #3d193b45;pointer-events:none}
+
+#denim-offers{scroll-margin-block-start:126px}
+.denim-campaign-copy p{margin:4px 0 0;color:#ffe4a2;font-weight:650}
+.denim-campaign-stars{flex-direction:column;align-items:center;gap:3px;max-width:116px;padding:5px 7px}
+.denim-campaign-stars-label{color:#fff6d8;font-size:10px;line-height:1.15}
+@media(max-width:650px){#denim-offers{scroll-margin-block-start:174px}}
 </style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><div class="logo"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</div><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero"><div><small data-i18n="heroKicker">Turkiyadan butun dunyoga</small><h1><span data-i18n="heroLine1">Bir dunyo.</span><br><span data-i18n="heroLine2">Bir bozor.</span></h1><p data-i18n="heroText">Turkiya mahsulotlari · Chegaralarsiz xarid</p><button onclick="document.getElementById('listing').scrollIntoView({behavior:'smooth'})" data-i18n="start">Xaridni boshlash</button></div><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#205b4d" stroke="#d5ba84"/><path d="M100 120C20 95 25 40 30 24Q75 45 100 85Q125 45 170 24C175 40 180 95 100 120" fill="#e5b6ba"/><path d="M100 120V180M100 158Q50 158 38 126Q79 130 100 158M100 158Q150 158 162 126Q121 130 100 158" fill="none" stroke="#d5ba84" stroke-width="5"/></svg></div><div class="chips" id="cats"></div><div class="heading" id="listing"><h2 data-i18n="featured">Tanlangan mahsulotlar</h2><select id="sort" data-i18n-label="sort" aria-label="Saralash"><option value="default" data-i18n="recommended">Tavsiya etilgan</option><option value="low" data-i18n="low">Narx: arzonidan</option><option value="high" data-i18n="high">Narx: qimmatidan</option></select></div>
 <article id="mavi-feature" class="mavi-feature">
   <img src="./layle-media/mavi-black-pro/view-0.webp" width="88" height="115" alt="">
@@ -107,7 +113,10 @@
 
 <section id="denim-offers" class="hidden" aria-labelledby="denim-heading">
   <div class="denim-campaign">
-    <h2 id="denim-heading">Afsona kunlar</h2>
+    <div class="denim-campaign-copy">
+      <h2 id="denim-heading">Afsona kunlar</h2>
+      <p id="denim-campaign-price" class="hidden"></p>
+    </div>
     <strong id="denim-campaign-rate" class="denim-campaign-rate hidden" dir="ltr"></strong>
   </div>
   <p class="offer-intro" id="denim-intro"></p>
@@ -1396,12 +1405,12 @@ const denimOffers = [
   { name: 'Toronto Street', sku: '0010289-A4009', media: 'toronto', mediaRevision: 3, fit: 'Baggy', shade: 'navy', fibers: { cotton: 100 }, offerMinor: 4970, regularMinor: 7100, currency: 'USD' },
 ];
 const denimLabels = {
-  uz: { title: 'Afsona kunlar', checking: '32/32 o‘lchamning mavjudligini so‘rang.', ask: '32/32 o‘lchamda 1 dona bormi?', offer: 'Aksiya narxi', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
-  tr: { title: 'Efsane Günler', checking: '32/32 beden için stok bilgisini sorun.', ask: '32/32 bedende bir adet var mı?', offer: 'Kampanya fiyatı', available: 'Fiyat ve stok bilgisi talep üzerine.', indigo: 'Soluk indigo mavi', black: 'Siyah', navy: 'Koyu mavi', cotton: 'pamuk', elastomultiester: 'elastomultiester', elastane: 'elastan' },
-  en: { title: 'Legendary Days', checking: 'Ask about availability in size 32/32.', ask: 'Is one pair available in size 32/32?', offer: 'Offer price', available: 'Price and availability on request.', indigo: 'Muted indigo blue', black: 'Black', navy: 'Dark blue', cotton: 'cotton', elastomultiester: 'elastomultiester', elastane: 'elastane' },
-  ru: { title: 'Легендарные дни', checking: 'Уточняйте наличие размера 32/32.', ask: 'Есть ли одна пара размера 32/32?', offer: 'Цена по акции', available: 'Цена и наличие по запросу.', indigo: 'Приглушённый индиго', black: 'Чёрный', navy: 'Тёмно-синий', cotton: 'хлопок', elastomultiester: 'эластомультиэстер', elastane: 'эластан' },
-  de: { title: 'Legendäre Tage', checking: 'Fragen Sie nach der Verfügbarkeit in Größe 32/32.', ask: 'Ist eine Jeans in Größe 32/32 verfügbar?', offer: 'Aktionspreis', available: 'Preis und Verfügbarkeit auf Anfrage.', indigo: 'Gedämpftes Indigoblau', black: 'Schwarz', navy: 'Dunkelblau', cotton: 'Baumwolle', elastomultiester: 'Elastomultiester', elastane: 'Elasthan' },
-  ar: { title: 'أيام أسطورية', checking: 'استفسر عن توفّر المقاس 32/32.', ask: 'هل تتوفر قطعة واحدة بالمقاس 32/32؟', offer: 'سعر العرض', available: 'السعر والتوفّر عند الاستفسار.', indigo: 'أزرق نيلي باهت', black: 'أسود', navy: 'أزرق داكن', cotton: 'قطن', elastomultiester: 'إلاستومولتيستر', elastane: 'إيلاستان' },
+  uz: { title: 'Afsona kunlar', campaignEach: 'Har biri', campaignBadge: 'Avantajli mahsulot', checking: '32/32 o‘lchamning mavjudligini so‘rang.', ask: '32/32 o‘lchamda 1 dona bormi?', offer: 'Aksiya narxi', available: 'Narx va mavjudligi so‘rov bo‘yicha.', indigo: 'Xira indigo ko‘k', black: 'Qora', navy: 'To‘q ko‘k', cotton: 'paxta', elastomultiester: 'elastomultiester', elastane: 'elastan' },
+  tr: { title: 'Efsane Günler', campaignEach: 'Her biri', campaignBadge: 'Avantajlı ürün', checking: '32/32 beden için stok bilgisini sorun.', ask: '32/32 bedende bir adet var mı?', offer: 'Kampanya fiyatı', available: 'Fiyat ve stok bilgisi talep üzerine.', indigo: 'Soluk indigo mavi', black: 'Siyah', navy: 'Koyu mavi', cotton: 'pamuk', elastomultiester: 'elastomultiester', elastane: 'elastan' },
+  en: { title: 'Legendary Days', campaignEach: 'Each', campaignBadge: 'Special offer', checking: 'Ask about availability in size 32/32.', ask: 'Is one pair available in size 32/32?', offer: 'Offer price', available: 'Price and availability on request.', indigo: 'Muted indigo blue', black: 'Black', navy: 'Dark blue', cotton: 'cotton', elastomultiester: 'elastomultiester', elastane: 'elastane' },
+  ru: { title: 'Легендарные дни', campaignEach: 'За штуку', campaignBadge: 'Выгодное предложение', checking: 'Уточняйте наличие размера 32/32.', ask: 'Есть ли одна пара размера 32/32?', offer: 'Цена по акции', available: 'Цена и наличие по запросу.', indigo: 'Приглушённый индиго', black: 'Чёрный', navy: 'Тёмно-синий', cotton: 'хлопок', elastomultiester: 'эластомультиэстер', elastane: 'эластан' },
+  de: { title: 'Legendäre Tage', campaignEach: 'Jeweils', campaignBadge: 'Aktionsangebot', checking: 'Fragen Sie nach der Verfügbarkeit in Größe 32/32.', ask: 'Ist eine Jeans in Größe 32/32 verfügbar?', offer: 'Aktionspreis', available: 'Preis und Verfügbarkeit auf Anfrage.', indigo: 'Gedämpftes Indigoblau', black: 'Schwarz', navy: 'Dunkelblau', cotton: 'Baumwolle', elastomultiester: 'Elastomultiester', elastane: 'Elasthan' },
+  ar: { title: 'أيام أسطورية', campaignEach: 'لكل قطعة', campaignBadge: 'عرض خاص', checking: 'استفسر عن توفّر المقاس 32/32.', ask: 'هل تتوفر قطعة واحدة بالمقاس 32/32؟', offer: 'سعر العرض', available: 'السعر والتوفّر عند الاستفسار.', indigo: 'أزرق نيلي باهت', black: 'أسود', navy: 'أزرق داكن', cotton: 'قطن', elastomultiester: 'إلاستومولتيستر', elastane: 'إيلاستان' },
 };
 function denimMoney(product, minor) {
   const priceLocale = locale === 'uz' && product.currency === 'USD' ? 'en-US' : locale;
@@ -1441,6 +1450,12 @@ function renderDenimOffers(query) {
   const allDiscounted = filtered.length > 0 && filtered.every(denimDiscountApplies);
   campaignRate.classList.toggle('hidden', !allDiscounted);
   campaignRate.textContent = allDiscounted ? '−' + denimDiscount + '%' : '';
+  const campaignPrice = $('denim-campaign-price');
+  const first = filtered[0];
+  const onePrice = allDiscounted && Boolean(first.currency) &&
+    filtered.every(product => product.offerMinor === first.offerMinor && product.currency === first.currency);
+  campaignPrice.classList.toggle('hidden', !onePrice);
+  campaignPrice.textContent = onePrice ? labels.campaignEach + ' ' + denimMoney(first, first.offerMinor) : '';
   $('denim-intro').textContent = labels.checking;
   $('denim-grid').innerHTML = filtered.map(product => {
     const fibers = Object.entries(product.fibers).map(([fiber, percentage]) => new Intl.NumberFormat(locale, {style:'percent'}).format(percentage / 100) + ' ' + labels[fiber]).join(' · ');
@@ -1453,7 +1468,7 @@ function renderDenimOffers(query) {
     }).join('');
     return `<article class="denim-offer">
       <button class="denim-open" type="button" data-denim-gallery="${esc(product.sku)}" aria-haspopup="dialog" aria-label="${esc(denimGalleryLabels[locale][0] + ' · ' + product.name)}">
-        <span class="denim-campaign-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span></span>
+            ${denimDiscountApplies(product) ? `<span class="denim-campaign-stars" aria-hidden="true"><span>★★★</span><span class="denim-campaign-stars-label">${esc(labels.campaignBadge)}</span></span>` : ''}
         <span class="denim-shot" data-view="front"><img src="${esc(denimMedia(product))}" width="920" height="1380" alt="" loading="lazy"></span>
         <span>${esc(denimGalleryLabels[locale][0])}</span>
       </button>
