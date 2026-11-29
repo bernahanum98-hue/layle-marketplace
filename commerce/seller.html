@@ -15,6 +15,9 @@ input[type=checkbox]{min-height:auto}
 button{background:#155942;color:#fff;cursor:pointer} button:disabled{opacity:.6;cursor:wait}
 :focus-visible{outline:3px solid #c08b31;outline-offset:2px}
 #feedback{min-height:1.25rem} [hidden]{display:none}
+#order-summary{display:flex;flex-wrap:wrap;gap:.5rem;margin:0;padding:0;list-style:none}
+#order-summary li{padding:.45rem .65rem;border-radius:.5rem;background:#e5ede7}
+#order-filters{margin-block:1rem}
 </style>
 <main>
   <a href="/">Layleshop do‘koni</a>
@@ -27,6 +30,13 @@ button{background:#155942;color:#fff;cursor:pointer} button:disabled{opacity:.6;
   </section>
   <section aria-labelledby="orders-title">
     <h2 id="orders-title">Buyurtmalar</h2>
+    <ul id="order-summary" aria-label="Buyurtmalar soni"></ul>
+    <form id="order-filters" role="search">
+      <label>Holat <select id="filter-status"><option value="">Barcha holatlar</option></select></label>
+      <label>Buyurtma raqami <input id="filter-order" type="search" maxlength="19" placeholder="LY-…" autocomplete="off"></label>
+      <button type="submit">Qidirish</button>
+      <button type="reset">Tozalash</button>
+    </form>
     <div id="orders"></div>
     <button type="button" id="more" hidden>Oldingi buyurtmalar</button>
   </section>
