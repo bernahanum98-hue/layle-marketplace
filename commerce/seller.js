@@ -10,9 +10,12 @@ const errors = {
   shipping_required: 'Yetkazish haqini kiriting. Bepul bo‘lsa 0 yozing.',
   invalid_payment: 'To‘lovni buyurtma tasdiqlangach belgilang. To‘langan buyurtmani bekor qilishdan oldin to‘lovni qaytarishni hal qiling.',
   shipping_details_required: 'Jo‘natishdan avval to‘lovni belgilang va kuzatuv raqamini kiriting.',
+  invalid_order_id: 'Buyurtma raqamini to‘liq kiriting. U LY- bilan boshlanadi.',
 };
 const format = value => '$' + (value / 100).toFixed(2);
 let next;
+let search = new URLSearchParams();
+let loadVersion = 0;
 function element(tag, text) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -104,7 +107,11 @@ function orderCard(order) {
   return card;
 }
 async function load(before) {
-  const { orders, variants, next: remaining } = await api('orders' + (before ? '?before=' + before : ''));
+  const version = ++loadVersion;
+  const query = new URLSearchParams(search);
+  if (before) query.set('before', before);
+  const { orders, variants, counts, next: remaining } = await api('orders?' + query);
+  if (version !== loadVersion) return;
   next = remaining;
   $('more').hidden = !next;
   if (before) {
@@ -112,12 +119,31 @@ async function load(before) {
     return;
   }
   $('stock').replaceChildren(...variants.map(stockForm));
-  $('orders').replaceChildren(...(orders.length ? orders.map(orderCard) : [element('p', 'Buyurtmalar hozircha yo‘q.')]));
+  const summary = Object.entries(statusLabels).map(([status, label]) => element('li', label + ' · ' + (counts?.[status] || 0)));
+  $('order-summary').replaceChildren(...summary);
+  const empty = search.size ? 'Mos buyurtma topilmadi.' : 'Buyurtmalar hozircha yo‘q.';
+  $('orders').replaceChildren(...(orders.length ? orders.map(orderCard) : [element('p', empty)]));
 }
-$('refresh').onclick = () => load().catch(error => { $('feedback').textContent = error.message; });
+function refresh() {
+  $('feedback').textContent = '';
+  return load().catch(error => { $('feedback').textContent = error.message; });
+}
+for (const [value, label] of Object.entries(statusLabels)) $('filter-status').add(new Option(label, value));
+$('order-filters').onsubmit = event => {
+  event.preventDefault();
+  search = new URLSearchParams();
+  if ($('filter-status').value) search.set('status', $('filter-status').value);
+  if ($('filter-order').value.trim()) search.set('order', $('filter-order').value.trim());
+  refresh();
+};
+$('order-filters').onreset = () => {
+  search = new URLSearchParams();
+  refresh();
+};
+$('refresh').onclick = refresh;
 $('more').onclick = async () => {
   $('more').disabled = true;
   try { await load(next); } catch (error) { $('feedback').textContent = error.message; }
   finally { $('more').disabled = false; }
 };
-load().catch(error => { $('feedback').textContent = error.message; });
+refresh();
