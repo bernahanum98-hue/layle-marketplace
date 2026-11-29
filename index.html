@@ -193,6 +193,43 @@ body{background:#f6f5f0}
   .market-detail-actions{grid-template-columns:auto 1fr;padding:8px;align-items:end}
   .market-detail-actions .denim-links{grid-column:1/-1;justify-content:stretch;display:grid;grid-template-columns:1fr 1fr}
 }
+/* Product actions and compact shopping navigation */
+.denim-offer{position:relative;padding:12px;border-color:#dddcd3;border-radius:16px}
+.offer-heart{position:absolute;z-index:2;inset-block-start:22px;inset-inline-end:22px}
+button.save-denim,.market-detail-top .detail-tools button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;min-height:44px;border:1px solid #dee5dd;border-radius:999px;background:#fff;color:#19493d;padding:5px 9px}
+button.save-denim{font:700 22px/1 system-ui}
+button.save-denim[aria-pressed=true]{color:#aa2050;background:#fff0f4;border-color:#eacad5}
+#denim-favorites:not(.hidden){margin-block:0 1rem}
+.detail-tools{display:flex;gap:6px;align-items:center}
+.market-detail-top #detail-share{font-size:13px}
+.market-share-link:not(.hidden){display:grid;gap:4px;padding:9px 16px}
+.market-share-link input{width:100%;min-width:0;direction:ltr}
+.market-offer-toolbar .offer-intro{flex:1 1 18rem}
+.market-offer-toolbar label{flex-wrap:wrap}
+.market-offer-toolbar select{max-width:100%}
+@media(max-width:420px){
+  .market-offer-toolbar label{flex:1 1 115px;min-width:0;display:grid;gap:4px}
+  .market-offer-toolbar select{width:100%;min-width:0}
+  #denim-grid .denim-campaign-stars,#denim-favorites .denim-campaign-stars{max-width:calc(100% - 52px)}
+  .market-detail-top #detail-share span{max-width:9ch;overflow-wrap:anywhere}
+}
+#denim-reset:not(.hidden){margin-block:5px 12px}
+.shop-mobile-nav{display:none}
+@media(max-width:700px){
+  header .nav > button[onclick^="show("]:not(.logo){display:none}
+  body{padding-block-end:calc(64px + env(safe-area-inset-bottom))}
+  .shop-mobile-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;inset:auto 0 0;z-index:6;background:#fcfcf8;border-top:1px solid #dddfd5;padding:6px 6px calc(5px + env(safe-area-inset-bottom));box-shadow:0 -5px 24px #16372b14}
+  .shop-mobile-nav button{display:grid;justify-items:center;align-content:center;min-height:49px;padding:2px 3px;gap:2px;background:transparent;border:0;color:#345147;font-size:11px;line-height:1.2}
+  .shop-mobile-icon{position:relative;display:grid;place-items:center;min-width:44px;height:25px;border-radius:999px}
+  .shop-mobile-icon svg{width:22px;height:22px}
+  .shop-mobile-nav button[aria-current="page"]{color:#124638;font-weight:800}
+  .shop-mobile-nav button[aria-current="page"] .shop-mobile-icon{background:#e1eccf}
+  #mobile-count{position:absolute;inset-block-start:-4px;inset-inline-end:-6px;min-width:19px;background:#174d40;color:#fff;font-size:10px;border-radius:999px;padding:3px}
+  #assistant-open{bottom:calc(72px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(72px + env(safe-area-inset-bottom))}
+  .offer-heart{inset-inline-end:16px;inset-block-start:16px}
+}
+:where(.shop-mobile-nav,.denim-offer,.detail-tools) button:focus-visible{outline:3px solid #9e7020;outline-offset:2px}
 </style><header><div class="top">Layleshop · <span data-i18n="tagline">Bir dunyo. Bir bozor. · Sinov versiyasi</span></div><div class="nav"><button class="logo" type="button" onclick="show('catalog')"><img src="./layleshop-logo.webp" width="44" height="44" alt="">Layleshop</button><select id="locale" data-i18n-label="language" aria-label="Sayt tili"><option value="uz" lang="uz">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="ar" lang="ar">العربية</option></select><input class="search" id="q" data-i18n-placeholder="search" data-i18n-label="search" placeholder="Mahsulot yoki brend qidiring…"><button onclick="show('catalog')" data-i18n="shop">Do‘kon</button><button onclick="show('favorites')" data-i18n-label="favorites" aria-label="Sevimlilar">♡</button><button onclick="show('cart')"><span data-i18n="cart">Savatcha</span> <b id="count">0</b></button><button onclick="show('account')" data-i18n="account">Kabinet</button></div></header><main class="wrap"><section id="catalog"><div class="hero market-hero">
   <div class="market-hero-copy">
     <small id="market-kicker">Afsona kunlar</small>
@@ -221,8 +258,11 @@ body{background:#f6f5f0}
     <label for="denim-fit"><span id="denim-fit-label">Fason</span>
       <select id="denim-fit"><option value="">Barcha fasonlar</option><option>Slim Straight</option><option>Regular Straight</option><option>Baggy</option></select>
     </label>
+    <label for="denim-color"><span id="denim-color-label"></span>
+      <select id="denim-color"><option value=""></option><option value="indigo"></option><option value="black"></option><option value="navy"></option></select>
+    </label>
   </div>
-  <p id="denim-empty" class="hidden"></p>
+  <p id="denim-empty" class="hidden"></p><button class="alt hidden" type="button" id="denim-reset"></button>
   <div id="denim-grid" class="denim-grid"></div>
 </section>
 <article id="mavi-feature" class="mavi-feature">
@@ -233,7 +273,7 @@ body{background:#f6f5f0}
     <button type="button" id="mavi-open" data-mavi="open" aria-haspopup="dialog">Rasmlar va o‘lchamlar</button>
   </div>
 </article>
-<div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2 data-i18n="favorites">Sevimlilar</h2><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2 data-i18n="cart">Savatcha</h2><section id="market-basket" class="hidden" aria-labelledby="market-basket-title"></section><div id="demo-basket"><h3 id="market-demo-title" class="hidden"></h3><div id="cartlist"></div><h2 id="total"></h2><p class="notice" data-i18n="shippingNotice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()" data-i18n="checkout">Sinov buyurtmasini berish</button></div></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')" data-i18n="buyer">Xaridor</button><button onclick="tab('seller')" data-i18n="seller">Sotuvchi</button><button onclick="tab('admin')" data-i18n="admin">Administrator</button></div><div id="buyer" class="panel"><h2 data-i18n="myOrders">Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2 data-i18n="sellerPanel">Sotuvchi kabineti</h2><p data-i18n="sellerHint">Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required data-i18n-placeholder="productName" data-i18n-label="productName" placeholder="Mahsulot nomi"><input name="brand" required data-i18n-placeholder="brand" data-i18n-label="brand" placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required data-i18n-placeholder="price" data-i18n-label="price" placeholder="Narx (USD)"><select name="cat" id="sellerCat" data-i18n-label="category" aria-label="Toifa"></select><button data-i18n="addProduct">Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2 data-i18n="adminPanel">Administrator paneli</h2><p id="stats"></p><p class="notice" data-i18n="adminHint">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3 data-i18n="orders">Buyurtmalar</h3><div id="adminorders"></div></div></section></main><footer>Layleshop © 2026 · <span data-i18n="footer">Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</span><nav id="shop-contacts" class="shop-contacts hidden" aria-label="Bog‘lanish"><a id="shop-whatsapp" class="hidden" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="shop-telegram" class="hidden" target="_blank" rel="noopener noreferrer">Telegram</a></nav></footer><div id="toast" class="hidden" role="status"></div>
+<div class="grid" id="products"></div></section><section id="favorites" class="hidden"><h2 data-i18n="favorites">Sevimlilar</h2><div id="denim-favorites" class="denim-grid hidden"></div><div class="grid" id="favlist"></div></section><section id="cart" class="hidden panel"><h2 data-i18n="cart">Savatcha</h2><section id="market-basket" class="hidden" aria-labelledby="market-basket-title"></section><div id="demo-basket"><h3 id="market-demo-title" class="hidden"></h3><div id="cartlist"></div><h2 id="total"></h2><p class="notice" data-i18n="shippingNotice">Yetkazish va bojxona xarajatlari kiritilmagan. Bu sinov buyurtmasi.</p><button onclick="checkout()" data-i18n="checkout">Sinov buyurtmasini berish</button></div></section><section id="account" class="hidden"><div class="chips"><button onclick="tab('buyer')" data-i18n="buyer">Xaridor</button><button onclick="tab('seller')" data-i18n="seller">Sotuvchi</button><button onclick="tab('admin')" data-i18n="admin">Administrator</button></div><div id="buyer" class="panel"><h2 data-i18n="myOrders">Mening buyurtmalarim</h2><div id="orders"></div></div><div id="seller" class="panel hidden"><h2 data-i18n="sellerPanel">Sotuvchi kabineti</h2><p data-i18n="sellerHint">Sinov katalogiga mahsulot qo‘shing.</p><form id="addform"><input name="name" required data-i18n-placeholder="productName" data-i18n-label="productName" placeholder="Mahsulot nomi"><input name="brand" required data-i18n-placeholder="brand" data-i18n-label="brand" placeholder="Brend"><input name="price" type="number" min="1" step="0.01" required data-i18n-placeholder="price" data-i18n-label="price" placeholder="Narx (USD)"><select name="cat" id="sellerCat" data-i18n-label="category" aria-label="Toifa"></select><button data-i18n="addProduct">Mahsulot qo‘shish</button></form><div id="sellerlist"></div></div><div id="admin" class="panel hidden"><h2 data-i18n="adminPanel">Administrator paneli</h2><p id="stats"></p><p class="notice" data-i18n="adminHint">Demo: kabinetlar haqiqiy parol bilan himoyalanmagan.</p><div id="adminlist"></div><h3 data-i18n="orders">Buyurtmalar</h3><div id="adminorders"></div></div></section></main><nav class="shop-mobile-nav" data-i18n-label="shop" aria-label="Do‘kon"><button type="button" data-shop-page="catalog" aria-current="page"><span class="shop-mobile-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10H3zM9 20v-6h6v6"/></svg></span><span data-i18n="shop"></span></button><button type="button" data-shop-page="favorites"><span class="shop-mobile-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 8.6c0 4-8.8 10-8.8 10s-8.8-6-8.8-10a4.5 4.5 0 018.8-1.2 4.5 4.5 0 018.8 1.2Z"/></svg></span><span data-i18n="favorites"></span></button><button type="button" data-shop-page="cart"><span class="shop-mobile-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12H4zM9 9V6a3 3 0 016 0v3"/></svg><b id="mobile-count" class="hidden"></b></span><span data-i18n="cart"></span></button><button type="button" data-shop-page="account"><span class="shop-mobile-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4 20a8 8 0 0116 0"/></svg></span><span data-i18n="account"></span></button></nav><footer>Layleshop © 2026 · <span data-i18n="footer">Interaktiv demo · Haqiqiy to‘lovlar mavjud emas</span><nav id="shop-contacts" class="shop-contacts hidden" aria-label="Bog‘lanish"><a id="shop-whatsapp" class="hidden" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="shop-telegram" class="hidden" target="_blank" rel="noopener noreferrer">Telegram</a></nav></footer><div id="toast" class="hidden" role="status"></div>
 <button id="assistant-open" type="button" aria-haspopup="dialog" aria-controls="shop-assistant"><span aria-hidden="true">✦</span><span data-assistant="open">Yordamchi</span></button>
 <dialog id="shop-assistant" aria-labelledby="assistant-title">
   <div class="assistant-heading">
@@ -297,9 +337,9 @@ body{background:#f6f5f0}
 
 <dialog id="denim-gallery" aria-labelledby="denim-gallery-title">
   <div class="market-detail-top">
-    <span>Layleshop</span><button class="alt" type="button" id="denim-gallery-close">×</button>
+    <span>Layleshop</span><div class="detail-tools"><button class="alt" type="button" id="detail-share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg><span id="detail-share-label"></span></button><button class="alt save-denim" type="button" id="detail-save"></button><button class="alt" type="button" id="denim-gallery-close">×</button></div>
   </div>
-  <div class="market-detail-grid">
+  <div class="hidden market-share-link" id="market-share-link"><input id="market-share-url" type="url" readonly><span id="market-share-status" role="status"></span></div><div class="market-detail-grid">
     <div class="market-detail-media">
       <span id="denim-gallery-shot" class="denim-shot" data-view="front"><img id="denim-gallery-image" alt=""></span>
       <div id="denim-gallery-views"></div>
@@ -817,7 +857,16 @@ $('locale').onchange = event => {
   try { localStorage.setItem(localeKey, locale); } catch {}
   applyLanguage();
 };
-function save(){try{localStorage.setItem('layle-v1',JSON.stringify(state))}catch{}render()}function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(window.t);window.t=setTimeout(()=>$('toast').classList.add('hidden'),2200)}function show(id){['catalog','favorites','cart','account'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render();window.scrollTo(0,0)}function tab(id){['buyer','seller','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render()}function art(p){let colors={towel:'#d7b791',scarf:'#a75b70',jeans:'#355b7b',bag:'#a26d4a',shirt:'#c6a7a0',bottle:'#729d85',pillow:'#d3a25f'};let paths={towel:'<rect x="35" y="30" width="130" height="105" rx="6"/><path d="M35 53H165M35 64H165M35 110H165" stroke="#fff" stroke-width="5"/>',scarf:'<path d="M40 25Q170 5 150 80L165 145Q100 120 40 150L55 80Z"/><path d="M55 80Q100 65 150 80" stroke="#fff" fill="none"/>',jeans:'<path d="M55 20H145L160 150H115L100 65L85 150H40Z"/>',bag:'<path d="M40 55H160L175 145H25Z"/><path d="M65 55V35Q100 0 135 35V55" stroke="#80512f" stroke-width="9" fill="none"/>',shirt:'<path d="M65 25L35 35L12 78L46 95L60 70V150H140V70L154 95L188 78L165 35L135 25Q100 55 65 25Z"/>',bottle:'<rect x="65" y="45" width="70" height="105" rx="12"/><rect x="79" y="20" width="42" height="32" rx="4" fill="#344c40"/><rect x="76" y="80" width="48" height="34" fill="#fff"/>',pillow:'<rect x="35" y="25" width="130" height="130" rx="20"/><path d="M100 40L150 90L100 140L50 90Z" fill="none" stroke="#fff" stroke-width="5"/>'};return `<div class="art" style="background:#f0eae1"><svg viewBox="0 0 200 170" fill="${colors[p.art]||'#94a89b'}">${paths[p.art]||paths.bag}</svg></div>`}
+function save(){try{localStorage.setItem('layle-v1',JSON.stringify(state))}catch{}render()}function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(window.t);window.t=setTimeout(()=>$('toast').classList.add('hidden'),2200)}function show(id) {
+  ['catalog','favorites','cart','account'].forEach(page => $(page).classList.toggle('hidden', page !== id));
+  document.querySelectorAll('[data-shop-page]').forEach(button => {
+    if (button.dataset.shopPage === id) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+  render();
+  window.scrollTo(0,0);
+}
+function tab(id){['buyer','seller','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render()}function art(p){let colors={towel:'#d7b791',scarf:'#a75b70',jeans:'#355b7b',bag:'#a26d4a',shirt:'#c6a7a0',bottle:'#729d85',pillow:'#d3a25f'};let paths={towel:'<rect x="35" y="30" width="130" height="105" rx="6"/><path d="M35 53H165M35 64H165M35 110H165" stroke="#fff" stroke-width="5"/>',scarf:'<path d="M40 25Q170 5 150 80L165 145Q100 120 40 150L55 80Z"/><path d="M55 80Q100 65 150 80" stroke="#fff" fill="none"/>',jeans:'<path d="M55 20H145L160 150H115L100 65L85 150H40Z"/>',bag:'<path d="M40 55H160L175 145H25Z"/><path d="M65 55V35Q100 0 135 35V55" stroke="#80512f" stroke-width="9" fill="none"/>',shirt:'<path d="M65 25L35 35L12 78L46 95L60 70V150H140V70L154 95L188 78L165 35L135 25Q100 55 65 25Z"/>',bottle:'<rect x="65" y="45" width="70" height="105" rx="12"/><rect x="79" y="20" width="42" height="32" rx="4" fill="#344c40"/><rect x="76" y="80" width="48" height="34" fill="#fff"/>',pillow:'<rect x="35" y="25" width="130" height="130" rx="20"/><path d="M100 40L150 90L100 140L50 90Z" fill="none" stroke="#fff" stroke-width="5"/>'};return `<div class="art" style="background:#f0eae1"><svg viewBox="0 0 200 170" fill="${colors[p.art]||'#94a89b'}">${paths[p.art]||paths.bag}</svg></div>`}
 function card(product) {
   const favorite = state.favorites.includes(product.id);
   return `<article class="product">${art(product)}
@@ -897,8 +946,12 @@ function render() {
   const denimMatches = renderDenimOffers(query);
   document.querySelector('.market-hero').classList.toggle('hidden', Boolean(query) || !['Barchasi','Erkaklar'].includes(category));
   $('products').innerHTML = list.map(card).join('') || (featuredMatches || denimMatches ? '' : empty('noProducts'));
-  $('favlist').innerHTML = state.products.filter(product => product.approved && state.favorites.includes(product.id)).map(card).join('') || empty('noFavorites');
+  const hasSavedDenim = renderSavedDenim();
+  $('favlist').innerHTML = state.products.filter(product => product.approved && state.favorites.includes(product.id)).map(card).join('') || (hasSavedDenim ? '' : empty('noFavorites'));
   $('count').textContent = Object.values(state.cart).reduce((total, quantity) => total + quantity, 0) + marketCount();
+  const mobileCount = $('mobile-count');
+  mobileCount.textContent = $('count').textContent;
+  mobileCount.classList.toggle('hidden', mobileCount.textContent === '0');
   renderMarketBasket();
 
   const products = cartProducts();
@@ -1576,7 +1629,14 @@ function renderDenimOffers(query) {
     return query.split(/\s+/).every(term => searchable.includes(term));
   }) : [];
   const fit = $('denim-fit').value;
-  const filtered = queryMatches.filter(product => !fit || product.fit === fit);
+  const color = $('denim-color').value;
+  const filtered = queryMatches.filter(product => (!fit || product.fit === fit) && (!color || product.shade === color));
+  $('denim-reset').classList.toggle('hidden', !fit && !color);
+  $('denim-color-label').textContent = market('color');
+  Array.from($('denim-color').options).forEach(option => {
+    option.textContent = option.value ? labels[option.value] : shopFeatures().colors;
+  });
+  $('denim-reset').textContent = shopFeatures().reset;
   section.classList.toggle('hidden', !queryMatches.length);
   $('denim-empty').classList.toggle('hidden', filtered.length > 0);
   $('denim-empty').textContent = t('noProducts');
@@ -1597,29 +1657,34 @@ function renderDenimOffers(query) {
   campaignPrice.classList.toggle('hidden', !onePrice);
   campaignPrice.textContent = onePrice ? labels.campaignEach + ' ' + denimMoney(first, first.offerMinor) : '';
   $('denim-intro').textContent = labels.checking;
-  $('denim-grid').innerHTML = filtered.map(product => {
-    const fibers = marketFibers(product);
-    const quote = product.offerMinor && product.currency ? '\n' + labels.offer + ': ' + denimMoney(product, product.offerMinor) : '';
-    const contacts = marketContacts([product.name + ' · ' + product.sku, labels.ask + quote]);
-
-    return `<article class="denim-offer">
-      <button class="denim-open" type="button" data-denim-gallery="${esc(product.sku)}" aria-haspopup="dialog" aria-label="${esc(denimGalleryLabels[locale][0] + ' · ' + product.name)}">
-            ${denimDiscountApplies(product) ? `<span class="denim-campaign-stars" aria-hidden="true"><span>★★★</span><span class="denim-campaign-stars-label">${esc(labels.campaignBadge)}</span></span>` : ''}
-        <span class="denim-shot" data-view="front"><img src="${esc(denimMedia(product))}" width="920" height="1380" alt="" loading="lazy"></span>
-        <span>${esc(denimGalleryLabels[locale][0])}</span>
-      </button>
-      <h3><bdi>${esc(product.name)}</bdi></h3>
-      <p class="denim-meta"><span>${esc(labels[product.shade])}</span><bdi>${esc(product.fit)}</bdi><bdi class="denim-size">32/32</bdi></p>
-      <p>${esc(fibers)}</p>
-      <small><bdi>${esc(product.sku)}</bdi></small>
-      ${denimPrice(product, labels)}
-      <div class="market-offer-footer">
-        <button class="market-card-cart" type="button" data-market-add="${esc(product.sku)}">${esc(market('add'))}</button>
-        <div class="denim-links">${contacts}</div>
-      </div>
-    </article>`;
-  }).join('');
+  $('denim-grid').innerHTML = filtered.map(denimOfferCard).join('');
   return filtered.length > 0;
+}
+
+function denimOfferCard(product) {
+  const labels = denimLabels[locale];
+  const fibers = marketFibers(product);
+  const quote = product.offerMinor && product.currency ? '\n' + labels.offer + ': ' + denimMoney(product, product.offerMinor) : '';
+  const contacts = marketContacts([product.name + ' · ' + product.sku, labels.ask + quote]);
+
+  return `<article class="denim-offer">
+      <button class="save-denim offer-heart" type="button" data-denim-save="${esc(product.sku)}" ${denimSaveAttributes(product)}>${savedDenim.has(product.sku) ? '♥' : '♡'}</button>
+    <button class="denim-open" type="button" data-denim-gallery="${esc(product.sku)}" aria-haspopup="dialog" aria-label="${esc(denimGalleryLabels[locale][0] + ' · ' + product.name)}">
+          ${denimDiscountApplies(product) ? `<span class="denim-campaign-stars" aria-hidden="true"><span>★★★</span><span class="denim-campaign-stars-label">${esc(labels.campaignBadge)}</span></span>` : ''}
+      <span class="denim-shot" data-view="front"><img src="${esc(denimMedia(product))}" width="920" height="1380" alt="" loading="lazy"></span>
+      <span>${esc(denimGalleryLabels[locale][0])}</span>
+    </button>
+    <h3><bdi>${esc(product.name)}</bdi></h3>
+    <p class="denim-meta"><span>${esc(labels[product.shade])}</span><bdi>${esc(product.fit)}</bdi><bdi class="denim-size">32/32</bdi></p>
+    <p>${esc(fibers)}</p>
+    <small><bdi>${esc(product.sku)}</bdi></small>
+    ${denimPrice(product, labels)}
+    <div class="market-offer-footer">
+      <button class="market-card-cart" type="button" data-market-add="${esc(product.sku)}">${esc(market('add'))}</button>
+      <div class="denim-links">${contacts}</div>
+    </div>
+  </article>`;
+
 }
 
 const denimGalleryLabels = {
@@ -1639,6 +1704,7 @@ function openDenimGallery(product) {
   const shot = $('denim-gallery-shot');
   const translations = maviMessages[locale];
   showMarketDetail(product);
+  showDenimTools(product);
   $('denim-gallery-close').setAttribute('aria-label', translations.close);
   $('denim-gallery-note').textContent = denimGalleryLabels[locale][1];
   image.src = denimMedia(product);
@@ -1658,23 +1724,38 @@ function openDenimGallery(product) {
   }
   views.replaceChildren(...buttons);
   selectView('front');
-  modal.showModal();
+  if (!modal.open) modal.showModal();
 }
 $('denim-gallery-close').onclick = () => $('denim-gallery').close();
-$('denim-grid').addEventListener('click', event => {
-  const add = event.target.closest('button[data-market-add]');
+function onDenimAction(event) {
+  const container = event.currentTarget;
+  const save = event.target.closest('[data-denim-save]');
+  if (save) {
+    toggleDenimSave(save.dataset.denimSave);
+    const target = container.querySelector('[data-denim-save="' + save.dataset.denimSave + '"]')
+      || container.querySelector('[data-denim-save]')
+      || document.querySelector('header [onclick="show(\'favorites\')"]');
+    if (target && target.offsetParent === null) {
+      document.querySelector('.shop-mobile-nav [data-shop-page="favorites"]')?.focus();
+      return;
+    }
+    target?.focus();
+    return;
+  }
+  const add = event.target.closest('[data-market-add]');
   if (add) {
     changeMarketQuantity(add.dataset.marketAdd, 1);
     toast(market('added'));
-    const replacement = $('denim-grid').querySelector('[data-market-add="' + add.dataset.marketAdd + '"]');
-    replacement?.focus();
+    container.querySelector('[data-market-add="' + add.dataset.marketAdd + '"]')?.focus();
     return;
   }
-  const button = event.target.closest('button[data-denim-gallery]');
-  if (!button) return;
-  const product = denimOffers.find(item => item.sku === button.dataset.denimGallery);
+  const button = event.target.closest('[data-denim-gallery]');
+  const product = denimOffers.find(item => item.sku === button?.dataset.denimGallery);
   if (product) openDenimGallery(product);
-});
+}
+$('denim-grid').addEventListener('click', onDenimAction);
+$('denim-favorites').addEventListener('click', onDenimAction);
+
 
 const marketMessages = {
   "uz": {
@@ -1965,6 +2046,119 @@ $('market-basket').addEventListener('click', event => {
   const button = event.target.closest('button[data-market-sku]');
   if (button) changeMarketQuantity(button.dataset.marketSku, Number(button.dataset.marketDelta));
 });
+
+const shopFeatureTexts = {
+  uz: ['Barcha ranglar','Filtrlarni tozalash','Ulashish','Havola nusxalandi','Mahsulot havolasi'],
+  tr: ['Tüm renkler','Filtreleri temizle','Paylaş','Bağlantı kopyalandı','Ürün bağlantısı'],
+  en: ['All colours','Clear filters','Share','Link copied','Product link'],
+  ru: ['Все цвета','Сбросить фильтры','Поделиться','Ссылка скопирована','Ссылка на товар'],
+  de: ['Alle Farben','Filter zurücksetzen','Teilen','Link kopiert','Produktlink'],
+  ar: ['جميع الألوان','مسح عوامل التصفية','مشاركة','تم نسخ الرابط','رابط المنتج'],
+};
+function shopFeatures() {
+  const [colors, reset, share, copied, link] = shopFeatureTexts[locale];
+  return { colors, reset, share, copied, link };
+}
+const savedDenimKey = 'layle-saved-denim';
+const savedDenim = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(savedDenimKey));
+  if (Array.isArray(saved)) {
+    denimOffers.forEach(product => {
+      if (saved.includes(product.sku)) savedDenim.add(product.sku);
+    });
+  }
+} catch {}
+function denimSaveLabel(product) {
+  return t(savedDenim.has(product.sku) ? 'favoriteRemove' : 'favoriteAdd') + ' · ' + product.name;
+}
+function denimSaveAttributes(product) {
+  return 'aria-pressed="' + savedDenim.has(product.sku) + '" aria-label="' + esc(denimSaveLabel(product)) + '"';
+}
+function renderSavedDenim() {
+  if (!$('denim-offers').dataset.ready) return false;
+  const container = $('denim-favorites');
+  const products = denimOffers.filter(product => savedDenim.has(product.sku));
+  container.classList.toggle('hidden', !products.length);
+  if (!$('favorites').classList.contains('hidden')) {
+    container.innerHTML = products.map(denimOfferCard).join('');
+  }
+  return products.length > 0;
+}
+function toggleDenimSave(sku) {
+  if (savedDenim.has(sku)) savedDenim.delete(sku);
+  else savedDenim.add(sku);
+  try { localStorage.setItem(savedDenimKey, JSON.stringify([...savedDenim])); } catch {}
+  render();
+}
+function showDenimTools(product) {
+  const save = $('detail-save');
+  const updateSave = () => {
+    const saved = savedDenim.has(product.sku);
+    save.setAttribute('aria-pressed', String(saved));
+    save.setAttribute('aria-label', denimSaveLabel(product));
+    save.textContent = saved ? '♥' : '♡';
+  };
+  updateSave();
+  save.onclick = () => {
+    toggleDenimSave(product.sku);
+    updateSave();
+  };
+
+  const features = shopFeatures();
+  const linkBox = $('market-share-link');
+  const linkField = $('market-share-url');
+  const status = $('market-share-status');
+  const url = new URL(window.location.href);
+  url.hash = 'mahsulot-' + product.sku;
+  linkField.value = url.href;
+  linkField.setAttribute('aria-label', features.link);
+  linkBox.classList.add('hidden');
+  status.textContent = '';
+  $('detail-share-label').textContent = features.share;
+  $('detail-share').onclick = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({title: product.name, url: url.href});
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+    linkBox.classList.remove('hidden');
+    try {
+      await navigator.clipboard.writeText(url.href);
+      status.textContent = features.copied;
+    } catch {
+      linkField.select();
+    }
+  };
+}
+function openLinkedDenim() {
+  const product = denimOffers.find(item => location.hash === '#mahsulot-' + item.sku);
+  if (product) {
+    show('catalog');
+    openDenimGallery(product);
+  }
+}
+document.querySelector('.shop-mobile-nav').addEventListener('click', event => {
+  const button = event.target.closest('[data-shop-page]');
+  if (button) show(button.dataset.shopPage);
+});
+$('denim-color').onchange = render;
+$('denim-reset').onclick = () => {
+  $('denim-fit').value = '';
+  $('denim-color').value = '';
+  render();
+  $('denim-fit').focus();
+};
+$('denim-gallery').addEventListener('close', () => {
+  if (location.hash.startsWith('#mahsulot-')) {
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+});
+window.addEventListener('hashchange', openLinkedDenim);
 $('denim-offers').dataset.ready = 'true';
 render();
+openLinkedDenim();
 </script></html>
