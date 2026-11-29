@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layleshop sotuvchi paneli</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f8f7f4;color:#193b31;font:1rem system-ui}
+main{max-width:65rem;margin:auto;padding:1.5rem 1rem 4rem}
+section{margin-block:2rem} article,form.stock{margin-block:.65rem;padding:1rem;border-radius:.75rem;background:#fff;border:1px solid #dce6df}
+h1,h2,h3{line-height:1.18} a{color:#155942} p{overflow-wrap:anywhere}
+form{display:flex;flex-wrap:wrap;align-items:end;gap:.75rem}
+label{display:grid;gap:.3rem} label.check{display:flex;align-items:center;min-height:44px}
+input,button,select{font:inherit;padding:.6rem .75rem;border-radius:.5rem;border:1px solid #b3c7bb;min-height:44px;max-width:100%}
+input[type=checkbox]{min-height:auto}
+button{background:#155942;color:#fff;cursor:pointer} button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid #c08b31;outline-offset:2px}
+#feedback{min-height:1.25rem} [hidden]{display:none}
+</style>
+<main>
+  <a href="/">Layleshop do‘koni</a>
+  <h1>Sotuvchi paneli</h1>
+  <button type="button" id="refresh">Yangilash</button>
+  <p id="feedback" role="status"></p>
+  <section aria-labelledby="stock-title">
+    <h2 id="stock-title">Sotuvga ajratish mumkin bo‘lgan qoldiq</h2>
+    <div id="stock"></div>
+  </section>
+  <section aria-labelledby="orders-title">
+    <h2 id="orders-title">Buyurtmalar</h2>
+    <div id="orders"></div>
+    <button type="button" id="more" hidden>Oldingi buyurtmalar</button>
+  </section>
+</main>
+<script src="./seller.js" defer></script>
+</html>
