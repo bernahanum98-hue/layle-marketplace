@@ -5,6 +5,10 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
+[observability.logs]
+enabled = true
+invocation_logs = false
+
 [assets]
 directory = "./cloudflare/public"
 binding = "ASSETS"
