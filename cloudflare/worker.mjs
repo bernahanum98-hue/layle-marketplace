@@ -130,25 +130,33 @@ async function reviseOrder(db, id, data) {
 async function listOrders(db, url) {
   const before = url.searchParams.get('before');
   const cursor = before === null ? Number.MAX_SAFE_INTEGER : integer(Number(before), 1, Number.MAX_SAFE_INTEGER);
+  const status = url.searchParams.get('status') || '';
+  const orderId = (url.searchParams.get('order') || '').trim().toUpperCase();
+  if (status && !Object.hasOwn(transitions, status)) fail(400, 'invalid_status');
+  if (orderId && !/^LY-[0-9A-F]{16}$/.test(orderId)) fail(400, 'invalid_order_id');
   const size = 30;
-  const [orders, lines, variants] = await db.batch([
-    statement(db, 'SELECT rowid AS cursor, * FROM orders WHERE rowid<? ORDER BY rowid DESC LIMIT ?', cursor, size),
-    statement(db, 'SELECT * FROM order_lines WHERE order_id IN (SELECT id FROM orders WHERE rowid<? ORDER BY rowid DESC LIMIT ?) ORDER BY sku', cursor, size),
+  const selection = 'FROM orders WHERE rowid < ? AND (? = \'\' OR status = ?) AND (? = \'\' OR id = ?) ORDER BY rowid DESC LIMIT ?';
+  const args = [cursor, status, status, orderId, orderId, size + 1];
+  const [orders, lines, variants, totals] = await db.batch([
+    statement(db, 'SELECT rowid AS cursor, * ' + selection, ...args),
+    statement(db, 'SELECT * FROM order_lines WHERE order_id IN (SELECT id ' + selection + ') ORDER BY sku', ...args),
     statement(db, 'SELECT * FROM variants ORDER BY name'),
+    statement(db, 'SELECT status, count(*) AS count FROM orders GROUP BY status'),
   ]);
   const grouped = new Map();
   for (const { order_id, ...line } of lines.results) {
     if (!grouped.has(order_id)) grouped.set(order_id, []);
     grouped.get(order_id).push(line);
   }
-  const rows = orders.results;
+  const rows = orders.results.slice(0, size);
   return {
     orders: rows.map(row => ({
       ...summary(row, grouped.get(row.id) || []), name: row.name, phone: row.phone,
       address: row.address, version: row.version, options: transitions[row.status],
     })),
-    next: rows.length === size ? rows.at(-1).cursor : null,
+    next: orders.results.length > size ? rows.at(-1).cursor : null,
     variants: variants.results,
+    counts: Object.fromEntries(totals.results.map(({ status, count }) => [status, count])),
   };
 }
 async function serveAsset(env, req, noStore) {
@@ -205,7 +213,9 @@ async function route(req, env) {
   }
   if (method === 'POST' && path === '/api/orders') {
     await limit(req, env.ORDER_LIMIT);
-    return json({ id: await placeOrder(db, await body(req, url.origin)) }, 201);
+    const id = await placeOrder(db, await body(req, url.origin));
+    console.log({ event: 'order_request_accepted' });
+    return json({ id }, 201);
   }
   if (method === 'POST' && path === '/api/track') {
     await limit(req, env.TRACK_LIMIT);
@@ -222,7 +232,7 @@ export default {
   async fetch(req, env) {
     try { return await route(req, env); }
     catch (error) {
-      if (!error.status) console.error('Layleshop request failed:', error.name);
+      if (!error.status) console.error({ event: 'shop_request_failed', kind: error.name });
       return json({ error: error.status ? error.message : 'server_error' }, error.status || 500);
     }
   },
