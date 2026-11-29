@@ -2,6 +2,16 @@
   const field = document.querySelector('#commerce-form');
   const output = document.querySelector('#commerce-result');
   const trackDialog = document.querySelector('#commerce-tracking');
+  const orderHistory = document.querySelector('#order-history-list');
+  const historyKey = 'layle-order-history';
+  let receipts = [];
+  try {
+    const stored = JSON.parse(localStorage.getItem(historyKey));
+    if (Array.isArray(stored)) {
+      receipts = stored.filter(item => /^LY-[0-9A-F]{16}$/.test(item?.id) &&
+        /^[A-Za-z0-9_-]{43}$/.test(item.key) && Number.isFinite(new Date(item.date).getTime())).slice(0, 30);
+    }
+  } catch {}
   const statusLabels = {
     pending: 'Tasdiqlash kutilmoqda', confirmed: 'Tasdiqlandi', preparing: 'Tayyorlanmoqda',
     shipped: 'Jo‘natildi', delivered: 'Yetkazildi', cancelled: 'Bekor qilindi',
@@ -12,7 +22,7 @@
     invalid_fields: 'Ism, telefon va manzilni tekshirib, yana urinib ko‘ring.',
     invalid_product: 'Savatchadagi mahsulotlardan biri yangilangan. Savatni tekshiring.',
     rate_limit: 'So‘rovlar ko‘payib ketdi. Bir daqiqadan keyin yana urinib ko‘ring.',
-    sales_unavailable: 'Buyurtma xizmati vaqtincha ishlamayapti. WhatsApp yoki Telegram orqali bog‘laning.',
+    sales_unavailable: 'Buyurtma xizmati vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko‘ring.',
   };
   async function api(path, payload) {
     const response = await fetch('./api/' + path, {
@@ -45,7 +55,38 @@
     url.hash = 'buyurtma=' + id + '.' + key;
     return url.href;
   }
+  function renderOrderHistory() {
+    const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
+    if (!receipts.length) {
+      orderHistory.textContent = t('noOrders');
+      return;
+    }
+    orderHistory.replaceChildren(...receipts.map(({ id, key, date }) => {
+      const row = document.createElement('div');
+      row.className = 'layle-order-row';
+      const label = document.createElement('span');
+      label.textContent = id + ' · ' + dates.format(new Date(date));
+      const link = document.createElement('a');
+      link.href = trackingLink(id, key);
+      link.textContent = marketText('track');
+      link.onclick = event => {
+        if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && link.hash === location.hash) {
+          event.preventDefault();
+          showTracking();
+        }
+      };
+      row.append(label, link);
+      return row;
+    }));
+  }
+  function saveReceipt(id, key, date = new Date().toISOString()) {
+    if (receipts.some(item => item.id === id && item.key === key)) return;
+    receipts = [{ id, key, date }, ...receipts].slice(0, 30);
+    try { localStorage.setItem(historyKey, JSON.stringify(receipts)); } catch {}
+    renderOrderHistory();
+  }
   function showReceipt(id, key) {
+    saveReceipt(id, key);
     const link = document.createElement('a');
     link.href = trackingLink(id, key);
     link.textContent = id + ' · Buyurtmani kuzatish';
@@ -69,11 +110,15 @@
   async function showTracking() {
     const match = location.hash.match(/^#buyurtma=(LY-[0-9A-F]{16})\.([A-Za-z0-9_-]{43})$/);
     if (!match) return;
+    const requestedHash = location.hash;
     const trackingStatus = trackDialog.querySelector('[role=status]');
     trackingStatus.textContent = 'Yuklanmoqda…';
     if (!trackDialog.open) trackDialog.showModal();
     try {
       const result = await api('track', { id: match[1], key: match[2] });
+      if (location.hash !== requestedHash || !trackDialog.open) return;
+      const orderDate = new Date(result.created_at);
+      saveReceipt(match[1], match[2], Number.isFinite(orderDate.getTime()) ? orderDate.toISOString() : undefined);
       const summary = [
         result.id + ' · ' + statusLabels[result.status],
         ...result.lines.map(line => line.name + ' · ' + line.size + ' × ' + line.quantity),
@@ -88,6 +133,7 @@
         return line;
       }));
     } catch {
+      if (location.hash !== requestedHash || !trackDialog.open) return;
       trackingStatus.textContent = 'Buyurtma topilmadi yoki aloqa uzildi. Havolani tekshirib, yangilang.';
     }
   }
@@ -125,14 +171,34 @@
       submit.disabled = false;
     }
   });
-  trackDialog.querySelector('button').onclick = () => trackDialog.close();
-  trackDialog.addEventListener('close', () => {
+  function closeTracking() {
     if (location.hash.startsWith('#buyurtma=')) history.replaceState(null, '', location.pathname + location.search);
+    trackDialog.close();
+  }
+  trackDialog.querySelector('button').onclick = closeTracking;
+  trackDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    closeTracking();
   });
   async function activate() {
+    let shop;
     try {
-      if (!(await api('shop')).active) return;
+      shop = await api('shop');
+      if (!shop.active) return;
     } catch { return; }
+    field.dataset.active = 'true';
+    document.querySelector('#market-demo-tabs').classList.add('hidden');
+    document.querySelector('#market-seller-link').classList.remove('hidden');
+    document.querySelector('#order-history').hidden = false;
+    renderOrderHistory();
+    syncMarketAvailability(shop.availability);
+    document.addEventListener('layle-language', () => {
+      renderOrderHistory();
+      syncMarketAvailability();
+    });
+    window.addEventListener('focus', async () => {
+      try { syncMarketAvailability((await api('shop')).availability); } catch {}
+    });
     const basket = document.querySelector('#market-basket');
     const sync = () => {
       field.hidden = basket.classList.contains('hidden');

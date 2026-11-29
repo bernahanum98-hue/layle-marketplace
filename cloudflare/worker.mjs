@@ -177,7 +177,7 @@ async function route(req, env) {
   if (path === '/seller' && isRead) return Response.redirect(new URL('/seller/', url));
   if (isRead && (
     path === '/' || path === '/index.html' || path === '/layleshop-logo.webp' ||
-    path === '/commerce/checkout.js' || /^\/layle-media\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(webp|png|jpg|mp4|svg)$/.test(path)
+    path === '/commerce/checkout.js' || /^\/layle-media\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(webp|png|jpg|mp4|svg|css)$/.test(path)
   )) return serveAsset(env, req, false);
 
   const password = env.SHOP_ADMIN_PASSWORD;
@@ -208,8 +208,11 @@ async function route(req, env) {
     fail(404, 'not_found');
   }
   if (method === 'GET' && path === '/api/shop') {
-    const ready = await db.prepare('SELECT 1 AS ready FROM variants LIMIT 1').first();
-    return json({ active: Boolean(ready) });
+    const variants = await db.prepare('SELECT sku, stock > 0 AS available FROM variants').all();
+    return json({
+      active: Boolean(variants.results.length),
+      availability: Object.fromEntries(variants.results.map(({ sku, available }) => [sku, Boolean(available)])),
+    });
   }
   if (method === 'POST' && path === '/api/orders') {
     await limit(req, env.ORDER_LIMIT);

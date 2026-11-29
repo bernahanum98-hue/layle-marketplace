@@ -231,7 +231,13 @@ async function route(req, res) {
     }
     fail(404, 'not_found');
   }
-  if (method === 'GET' && pathname === '/api/shop') return json(res, 200, { active: true });
+  if (method === 'GET' && pathname === '/api/shop') {
+    const variants = db.prepare('SELECT sku, stock > 0 AS available FROM variants').all();
+    return json(res, 200, {
+      active: Boolean(variants.length),
+      availability: Object.fromEntries(variants.map(({ sku, available }) => [sku, Boolean(available)])),
+    });
+  }
   if (method === 'POST' && pathname === '/api/orders') {
     rateLimit(req, 'order', 12);
     return json(res, 201, { id: placeOrder(await body(req)) });
@@ -247,7 +253,7 @@ async function route(req, res) {
   if (method === 'GET' || method === 'HEAD') {
     if (pathname === '/' || pathname === '/index.html') return file(req, res, 'index.html');
     if (pathname === '/commerce/checkout.js') return file(req, res, 'commerce/checkout.js');
-    if (pathname === '/layleshop-logo.webp' || /^\/layle-media\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(webp|png|jpg|mp4|svg)$/.test(pathname)) {
+    if (pathname === '/layleshop-logo.webp' || /^\/layle-media\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(webp|png|jpg|mp4|svg|css)$/.test(pathname)) {
       return file(req, res, pathname.slice(1), 'public, max-age=3600');
     }
   }
