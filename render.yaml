@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: layleshop
+    runtime: node
+    branch: sales-order-system
+    plan: starter
+    region: frankfurt
+    buildCommand: node --check commerce/server.mjs
+    startCommand: SHOP_ORIGIN="${RENDER_EXTERNAL_URL}" node commerce/server.mjs
+    healthCheckPath: /api/shop
+    disk:
+      name: layleshop-orders
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "~24"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: BIND_HOST
+        value: 0.0.0.0
+      - key: SHOP_DATABASE
+        value: /var/data/layleshop.sqlite
+      - key: SHOP_ADMIN_PASSWORD
+        sync: false
