@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { chromium } from 'playwright-core';
 import { pruneAuth } from '../src/auth.mjs';
 
 const origin = 'https://marketplace.example.test';
@@ -15,7 +16,7 @@ const inbox = [];
 const sourceDir = fileURLToPath(new URL('../src/', import.meta.url));
 const workerOptions = {
   modulesRoot: sourceDir,
-  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'orders.mjs']
+  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'orders.mjs', 'store-page.mjs']
     .map((file) => ({ type: 'ESModule', path: sourceDir + file })),
   compatibilityDate: '2026-07-30',
 };
@@ -24,6 +25,12 @@ const mf = new Miniflare(convertV4MiniflareOptions({
   bindings: { APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32) },
   d1Databases: { DB: 'layle-db-test' },
   r2Buckets: { MEDIA: 'layle-media-test' },
+  assets: {
+    directory: fileURLToPath(new URL('../public/', import.meta.url)),
+    binding: 'ASSETS',
+    run_worker_first: true,
+    routerConfig: { has_user_worker: true },
+  },
   serviceBindings: {
     AUTH_EMAIL: async (request) => {
       assert.equal(request.method, 'POST');
@@ -118,6 +125,13 @@ test('routes, browser pages and transport boundaries', async () => {
     assert.equal(page.headers.get('Referrer-Policy'), 'no-referrer');
     assert.match(html, /<html lang="uz">/);
   }
+  for (const path of ['/shop', '/account']) {
+    const page = await dispatch(path);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /<script type="module" src="\/shop-assets\/store.js"/);
+    assert.match(page.headers.get('Content-Security-Policy'), /script-src 'self'/);
+  }
+  assert.equal((await dispatch('/shop-assets/store.js')).status, 200);
 });
 
 test('invalid input is bounded and no-adapter setup fails closed', async () => {
@@ -362,6 +376,7 @@ describe('marketplace checkout', () => {
           ('checkout-other-sku', 'UZS', 10000), ('checkout-hidden', 'UZS', 10000),
           ('checkout-draft', 'UZS', 10000)
       `),
+      db.prepare("INSERT INTO product_media VALUES ('checkout-p2', 'private/belt.jpg', 0), ('checkout-p2', 'layle-media/denim-offers/comfort.webp', 1)"),
     ]);
   });
 
@@ -387,11 +402,17 @@ describe('marketplace checkout', () => {
     assert.deepEqual(variants.find((item) => item.variantId === 'checkout-empty'), {
       currency: 'UZS', name: 'Belt', variantId: 'checkout-empty', sellerId: 'checkout-seller',
       sku: 'B2', size: 'L', color: 'Black', inStock: false, unitPriceMinor: 10000,
+      image: 'layle-media/denim-offers/comfort.webp',
     });
     assert.deepEqual((await (await dispatch(catalogPath + '?country=GB')).json()).variants, []);
     assert.equal((await dispatch(catalogPath + '?country=invalid')).status, 400);
     assert.deepEqual((await (await dispatch(catalogPath + '?country=UZ&after=checkout-race')).json())
       .variants.map((item) => item.variantId), [trousers.variantId]);
+    assert.deepEqual(await (await dispatch('/api/v1/markets')).json(),
+      { markets: [{ code: 'UZ', name: 'Uzbekistan', currency: 'UZS', minorDigits: 2 }] });
+    const shops = await dispatch('/api/v1/sellers/mine', { headers: { Cookie: seller.session } });
+    assert.deepEqual(await shops.json(), { sellers: [{ id: 'checkout-seller', name: 'Checkout Seller' }] });
+    assert.equal((await dispatch('/api/v1/sellers/mine', { headers: { Cookie: buyer.session } })).status, 403);
   });
 
   test('checkout rejects unavailable or mismatched lines with no partial writes', async () => {
@@ -498,5 +519,83 @@ describe('marketplace checkout', () => {
     assert.equal(await stock(race.variantId), 0);
     const count = await db.prepare("SELECT count(*) AS n FROM order_lines WHERE variant_id = 'checkout-race'").first('n');
     assert.equal(count, 1);
+  });
+
+  test('browser connects email sign-in, saved cart, safe checkout retry and buyer/seller accounts', {
+    skip: !process.env.CHROMIUM_EXECUTABLE,
+  }, async (t) => {
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
+    t.after(() => browser.close());
+    const buyerPage = await browser.newPage({ viewport: { width: 390, height: 840 } });
+    buyerPage.setDefaultTimeout(6000);
+    const errors = [];
+    buyerPage.on('pageerror', (error) => errors.push(error.message));
+    let dropCheckoutResponse = true;
+    async function linkWorker(page) {
+      await page.route(origin + '/**', async (route) => {
+        const incoming = route.request();
+        const response = await mf.dispatchFetch(incoming.url(), {
+          method: incoming.method(),
+          headers: await incoming.allHeaders(),
+          body: incoming.postDataBuffer() ?? undefined,
+        });
+        if (dropCheckoutResponse && incoming.method() === 'POST' &&
+            new URL(incoming.url()).pathname === ordersPath && response.status === 201) {
+          dropCheckoutResponse = false;
+          await response.body?.cancel();
+          await route.abort('failed');
+          return;
+        }
+        const headers = Object.fromEntries(response.headers);
+        for (const header of ['content-encoding', 'content-length', 'transfer-encoding', 'set-cookie']) delete headers[header];
+        const cookies = response.headers.getSetCookie();
+        if (cookies.length) headers['set-cookie'] = cookies.join('\n');
+        await route.fulfill({ status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) });
+      });
+    }
+    await linkWorker(buyerPage);
+    await buyerPage.goto(origin + '/shop');
+    const product = buyerPage.getByRole('article').filter({
+      has: buyerPage.getByText('XL · Black', { exact: true }),
+    });
+    await product.getByRole('button', { name: 'Savatchaga qo‘shish' }).click();
+    await buyerPage.getByRole('button', { name: 'Buyurtma berish' }).click();
+    await buyerPage.getByRole('link', { name: 'Buyurtma uchun hisobingizga kiring.' }).click();
+    const email = 'browser-checkout@example.test';
+    await buyerPage.getByLabel('Email').fill(email);
+    await buyerPage.getByRole('button', { name: 'Havola yuborish' }).click();
+    const mail = await until(() => inbox.find((item) => item.to === email), Boolean);
+    await buyerPage.goto(mail.verificationUrl);
+    await buyerPage.getByRole('button', { name: 'Kirishni tasdiqlash' }).click();
+    await buyerPage.getByRole('link', { name: 'Kabinetga o‘tish' }).click();
+    await buyerPage.getByText(email).waitFor();
+    await buyerPage.getByRole('navigation').getByRole('link', { name: 'Do‘kon' }).click();
+    await buyerPage.getByRole('button', { name: 'Buyurtma berish' }).click();
+    await buyerPage.getByText('Javob kelmadi. Shu buyurtmani qayta tekshiring.').waitFor();
+    await buyerPage.reload();
+    await buyerPage.getByRole('button', { name: 'Buyurtmani qayta tekshirish' }).click();
+    assert.equal(await stock('checkout-cancel'), 1);
+    await buyerPage.getByRole('link', { name: 'Buyurtmani kabinetda ko‘rish' }).click();
+    await buyerPage.getByRole('button', { name: 'Tafsilotlar' }).click();
+    await buyerPage.getByRole('button', { name: 'Buyurtmani bekor qilish' }).click();
+    await buyerPage.getByText('Buyurtma bekor qilindi.').waitFor();
+    assert.equal(await stock('checkout-cancel'), 2);
+    await buyerPage.getByRole('button', { name: 'Chiqish' }).click();
+    await buyerPage.getByRole('link', { name: 'Email orqali kirish' }).waitFor();
+    assert.deepEqual(errors, []);
+
+    const sellerPage = await browser.newPage();
+    sellerPage.setDefaultTimeout(6000);
+    await linkWorker(sellerPage);
+    await sellerPage.context().addCookies([{
+      name: authCookie, value: seller.session.slice(authCookie.length + 1), url: origin,
+      httpOnly: true, secure: true, sameSite: 'Strict',
+    }]);
+    await sellerPage.goto(origin + '/account');
+    const sellerArea = sellerPage.locator('#seller-orders');
+    await sellerArea.getByRole('option', { name: 'Checkout Seller' }).waitFor({ state: 'attached' });
+    await sellerArea.getByRole('article').filter({ hasText: 'Bekor qilingan' }).first().getByRole('button', { name: 'Tafsilotlar' }).click();
+    await sellerArea.getByText('Mahsulotlar jami', { exact: false }).waitFor();
+    assert.equal(await sellerArea.getByRole('button', { name: 'Buyurtmani bekor qilish' }).count(), 0);
   });
 });

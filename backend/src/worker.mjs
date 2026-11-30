@@ -1,7 +1,8 @@
 import { authPage } from './auth-page.mjs';
 import { currentUser, pruneAuth, requestLink, signOut, verifyLink } from './auth.mjs';
 import { HttpError, json } from './http.mjs';
-import { cancelOrder, catalog, createOrder, listOrders, orderDetail } from './orders.mjs';
+import { activeMarkets, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers } from './orders.mjs';
+import { storePage } from './store-page.mjs';
 
 const routes = new Map([
   ['/api/v1/health', { GET: () => json({ status: 'ok' }) }],
@@ -12,7 +13,12 @@ const routes = new Map([
   ['/api/v1/auth/me', { GET: currentUser }],
   ['/api/v1/auth/logout', { POST: signOut }],
   ['/api/v1/catalog', { GET: catalog }],
+  ['/api/v1/markets', { GET: activeMarkets }],
+  ['/api/v1/sellers/mine', { GET: ownedSellers }],
   ['/api/v1/orders', { GET: listOrders, POST: createOrder }],
+  ['/', { GET: () => storePage('shop') }],
+  ['/shop', { GET: () => storePage('shop') }],
+  ['/account', { GET: () => storePage('account') }],
 ]);
 
 function orderRoute(path) {
@@ -30,6 +36,9 @@ export default {
         throw new HttpError(421, 'invalid_host');
       }
 
+      if (url.pathname.startsWith('/shop-assets/') && env.ASSETS && ['GET', 'HEAD'].includes(request.method)) {
+        return await env.ASSETS.fetch(request);
+      }
       const route = routes.get(url.pathname) ?? orderRoute(url.pathname);
       if (!route) throw new HttpError(404, 'not_found');
       if (!Object.hasOwn(route, request.method)) {

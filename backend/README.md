@@ -1,6 +1,6 @@
 # LAYLE SHOP GLOBAL Worker
 
-`src/worker.mjs` API yo‘llari va HTTP chegarasini, `src/auth.mjs` hisob va sessiya amallarini, `migrations/` D1 sxemasini saqlaydi. `MEDIA` — keyingi media oqimi uchun yopiq R2 binding. Joriy vitrinaga tegishli rasm va video fayllar repozitoriy ildizidan xizmat qiladi. Hisob sahifalari Worker originida ochiladi.
+`src/worker.mjs` API yo‘llari va HTTP chegarasini, `src/auth.mjs` hisob va sessiya amallarini, `migrations/` D1 sxemasini saqlaydi. `MEDIA` keyingi media oqimi uchun yopiq R2 bog‘lanishi. `/shop` va `/account` Worker originida ochiladi. `build:assets` skripti vitrina kodini, LAYLE logotipini va mavjud mahsulot medialarini `public/shop-assets/` ichiga nusxalaydi.
 
 ## Lokal tekshiruv
 
@@ -13,7 +13,7 @@ npm run db:local
 npm run dev
 ```
 
-`https://localhost:8787/api/v1/health` Worker javob berayotganini bildiradi. `wrangler.toml` dagi D1 identifikatori lokal test uchun. Email yuboruvchi binding yo‘q konfiguratsiyada login so‘rovi `503` qaytaradi. `npm test` email adapteri, D1 va R2 ni Miniflare orqali mahalliy ishga tushiradi. Tashqi hisob yoki xizmat kerak emas.
+`https://localhost:8787/shop` vitrinani, `/account` kabinetni ochadi. `wrangler.toml` dagi D1 identifikatori lokal test uchun. Email yuboruvchi binding yo‘q konfiguratsiyada login so‘rovi `503` qaytaradi. `npm test` email adapteri, D1 va R2 ni Miniflare orqali mahalliy ishga tushiradi. Chromium o‘rnatilgan muhitda `CHROMIUM_EXECUTABLE=/usr/bin/chromium npm test` haqiqiy brauzerda vitrina, email kirishi, checkout va kabinet oqimini ham tekshiradi. Testda tashqi hisob kerak emas.
 
 ## API
 
@@ -26,6 +26,8 @@ npm run dev
 | POST `/api/v1/auth/email/verify` | `{"token":"…"}` va so‘rovni boshlagan brauzer cookie’si bilan sessiya yaratadi |
 | GET `/api/v1/auth/me` | Faol sessiyadan hisob identifikatori, tasdiqlangan email va rollarni qaytaradi |
 | POST `/api/v1/auth/logout` | Joriy sessiyani bekor qiladi |
+| GET `/api/v1/markets` | Faol davlatlar, valyutalar va ularning mayda birlik aniqligi |
+| GET `/api/v1/sellers/mine` | Sotuvchi roliga ega hisobning faol do‘konlari |
 | GET `/api/v1/catalog?country=UZ` | Faol bozordagi variantlar, valyuta, narx va mavjudlik |
 | POST `/api/v1/orders` | Xaridor sessiyasi bilan bitta sotuvchiga buyurtma beradi |
 | GET `/api/v1/orders` | Xaridorning buyurtmalarini ro‘yxatlaydi. `sellerId` berilsa, sotuvchi o‘z do‘konining buyurtmalarini ko‘radi |
@@ -51,7 +53,7 @@ Avval katalogdan `sellerId`, `variantId`, `currency` va `unitPriceMinor` qiymatl
 
 Worker bitta sotuvchi va ko‘pi bilan 10 ta noyob variantni qabul qiladi. Bozor, sotuvchi va mahsulot faol bo‘lishi, har bir narx va miqdor D1 dagi qiymatlarga mos kelishi shart. Buyurtma, qatorlar va qoldiq bitta tranzaksiyada yoziladi. Yangi buyurtma `201`, takror yuborilgan ayni buyurtma `200` qaytaradi. Qiymatlar o‘zgarganda, qoldiq yetmaganda yoki kalit boshqa savat uchun qayta ishlatilganda `409` qaytadi.
 
-Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi. To‘lov, yetkazish, bojxona va soliq keyingi bosqichlarda ulanadi. Ushbu API vitrinaga ulanishidan oldin stagingda tasdiqlangan bozor, sotuvchi va katalog test yozuvlari bilan tekshiriladi.
+Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi. To‘lov, yetkazish, bojxona va soliq keyingi bosqichlarda ulanadi. Staging vitrinasini tekshirish uchun faol bozor, sotuvchi, mahsulot, variant va narx test yozuvlari kerak. Katalogdagi rasm D1 dagi `product_media.object_key` orqali tasdiqlangan mavjud statik rasmga biriktiriladi.
 
 ## Staging sinovi
 
@@ -60,7 +62,7 @@ Staging uchun Cloudflare Email Sending tanlandi. Workers Free rejasida Cloudflar
 1. LAYLE SHOP Cloudflare hisobida Email Sending domenini ulang va bitta sinov pochta qutisini tasdiqlang. Mavjud DNS pochta yozuvlarini ko‘rib chiqing.
 2. `wrangler.staging.example.toml` faylidan Git’ga kiritilmaydigan `wrangler.staging.toml` nusxasini oling. `APP_ORIGIN` ga staging Worker’ning aniq HTTPS manzilini qo‘ying. `STAGING_EMAIL_FROM` va `allowed_sender_addresses` ga bir xil jo‘natuvchini, `STAGING_EMAIL_TO` va `destination_address` ga bir xil tasdiqlangan test manzilini yozing.
 3. Staging uchun alohida D1 va yopiq R2 ishlating. D1 identifikatorini konfiguratsiyaga kiriting. R2 uchun ochiq `r2.dev` URL yoki ommaviy domen ishlatmang. Staging uchun mustaqil `AUTH_RATE_KEY` qiymatini Cloudflare Worker siri sifatida kiriting.
-4. Staging uchun D1 migratsiyalarini ishlating va Worker’ni `wrangler.staging.toml` konfiguratsiyasi bilan qo‘lda joylashtiring. `/api/v1/health` va `/auth/sign-in` yo‘llarini oching.
+4. Staging uchun D1 migratsiyalarini ishlating, `npm run build:assets` buyrug‘ini bajaring va Worker’ni `wrangler.staging.toml` konfiguratsiyasi bilan qo‘lda joylashtiring. `/shop` va `/auth/sign-in` yo‘llarini oching.
 5. Sinov manzili bilan havola so‘rang va kelgan xatni so‘rov yuborilgan brauzerda oching. Kirishni tasdiqlang, `/api/v1/auth/me` orqali hisobni tekshiring. Shu havolani qayta oching va rad etilishini tekshiring. Boshqa havolani 15 daqiqadan keyin tekshiring. Oxirida `POST /api/v1/auth/logout` dan so‘ng `/me` uchun `401` qaytishini tasdiqlang.
 
 `npm test` lokal Email Sending simulyatorida xat hosil qiladi va undagi havola bilan sessiya yaratishni tekshiradi. Lokal konfiguratsiya yuborish uchun haqiqiy xizmatga ulanmaydi.
