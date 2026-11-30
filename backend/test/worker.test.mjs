@@ -8,6 +8,7 @@ import { setTimeout } from 'node:timers/promises';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { chromium } from 'playwright-core';
 import { pruneAuth } from '../src/auth.mjs';
+import worker from '../src/worker.mjs';
 
 const origin = 'https://marketplace.example.test';
 const api = '/api/v1/auth';
@@ -317,6 +318,64 @@ test('staging Email Sending delivers only to the configured inbox and its link c
   assert.equal((await request('/email/verify', { token }, browser)).status, 400);
   assert.equal((await request('/logout', null, session)).status, 204);
   assert.equal((await request('/me', undefined, session)).status, 401);
+});
+
+test('staging Resend uses the sandbox sender and rejects redirects and other recipients', async (t) => {
+  const to = 'resend-inbox@example.test';
+  const calls = [];
+  const log = t.mock.method(console, 'error', () => {});
+  const staging = new Miniflare(convertV4MiniflareOptions({
+    ...workerOptions,
+    d1Databases: { DB: 'resend-stage-db-test' },
+  }));
+  t.after(() => staging.dispose());
+  const database = await migratedDatabase(staging);
+  const env = {
+    DB: database, APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32),
+    STAGING_EMAIL_TO: to, STAGING_RESEND_API_KEY: 'test-only-key',
+  };
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, message: JSON.parse(options.body) });
+    if (calls.length === 2) return new Response(null, {
+      status: 302, headers: { Location: 'https://other.example.test/' },
+    });
+    return Response.json({ id: 'sandbox-test-mail' });
+  });
+  async function send(path, data, browser = '') {
+    const tasks = [];
+    const response = await worker.fetch(new Request(origin + api + path, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: browser },
+      body: JSON.stringify(data),
+    }), env, { waitUntil: (task) => tasks.push(task) });
+    await Promise.all(tasks);
+    return response;
+  }
+  const count = () => database.prepare('SELECT count(*) AS n FROM email_challenges').first('n');
+  assert.equal((await send('/email/request', { email: 'not-allowed@example.test' })).status, 202);
+  assert.equal(await count(), 0);
+  assert.equal(calls.length, 0);
+
+  const accepted = await send('/email/request', { email: to.toUpperCase() });
+  assert.equal(accepted.status, 202);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.resend.com/emails');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.redirect, 'error');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-key');
+  assert.equal(calls[0].message.from, 'LAYLE SHOP <onboarding@resend.dev>');
+  assert.equal(calls[0].message.to, to);
+  const verificationUrl = new URL(calls[0].message.text.split('\n')[2]);
+  assert.equal(verificationUrl.origin, origin);
+  assert.equal(verificationUrl.pathname, '/auth/verify');
+  const session = await send('/email/verify', { token: verificationUrl.hash.slice(1) },
+    getCookie(accepted, '__Host-layle-login'));
+  assert.equal(session.status, 204);
+
+  assert.equal((await send('/email/request', { email: to })).status, 202);
+  assert.equal(calls.length, 2);
+  assert.equal(await count(), 0);
+  assert.deepEqual(log.mock.calls.map((call) => call.arguments), [['auth_email_delivery_failed']]);
 });
 
 describe('marketplace checkout', () => {

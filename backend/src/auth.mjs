@@ -66,26 +66,37 @@ async function checkIp(request, env, scope, limit, now) {
 async function sendLink(env, email, token, origin, stagingFrom) {
   const verificationUrl = new URL('/auth/verify', origin);
   verificationUrl.hash = token;
+  const stagingMessage = {
+    to: email,
+    subject: 'LAYLE SHOP · Kirishni tasdiqlash',
+    text: [
+      'LAYLE SHOP sinov hisobiga kirish uchun havolani so‘rov yuborilgan brauzerda oching.',
+      verificationUrl.href,
+      `Havola ${linkLifetime / 60} daqiqa amal qiladi. So‘rovni siz yubormagan bo‘lsangiz, xatni e’tiborsiz qoldiring.`,
+    ].join('\n\n'),
+  };
   try {
     if (stagingFrom) {
-      await env.STAGING_EMAIL.send({
-        from: stagingFrom,
-        to: email,
-        subject: 'LAYLE SHOP · Kirishni tasdiqlash',
-        text: [
-          'LAYLE SHOP sinov hisobiga kirish uchun havolani so‘rov yuborilgan brauzerda oching.',
-          verificationUrl.href,
-          `Havola ${linkLifetime / 60} daqiqa amal qiladi. So‘rovni siz yubormagan bo‘lsangiz, xatni e’tiborsiz qoldiring.`,
-        ].join('\n\n'),
-      });
+      await env.STAGING_EMAIL.send({ ...stagingMessage, from: stagingFrom });
       return;
     }
-    const response = await env.AUTH_EMAIL.fetch('https://auth-email.internal/send', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: email, verificationUrl: verificationUrl.href, expiresIn: linkLifetime }),
-      signal: AbortSignal.timeout(5000),
-    });
+    const response = env.STAGING_RESEND_API_KEY
+      ? await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + env.STAGING_RESEND_API_KEY,
+          },
+          body: JSON.stringify({ ...stagingMessage, from: 'LAYLE SHOP <onboarding@resend.dev>' }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(5000),
+        })
+      : await env.AUTH_EMAIL.fetch('https://auth-email.internal/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: email, verificationUrl: verificationUrl.href, expiresIn: linkLifetime }),
+          signal: AbortSignal.timeout(5000),
+        });
     await response.body?.cancel();
     if (response.ok) return;
   } catch {
@@ -96,10 +107,10 @@ async function sendLink(env, email, token, origin, stagingFrom) {
 }
 
 export async function requestLink(request, env, ctx, origin) {
-  const staging = Boolean(env.STAGING_EMAIL);
-  const stagingFrom = staging ? normalizeEmail(env.STAGING_EMAIL_FROM) : null;
+  const staging = Boolean(env.STAGING_EMAIL || env.STAGING_RESEND_API_KEY);
+  const stagingFrom = env.STAGING_EMAIL ? normalizeEmail(env.STAGING_EMAIL_FROM) : null;
   const stagingTo = staging ? normalizeEmail(env.STAGING_EMAIL_TO) : null;
-  if ((staging && (!stagingFrom || !stagingTo)) || (!staging && !env.AUTH_EMAIL)) {
+  if ((env.STAGING_EMAIL && !stagingFrom) || (staging && !stagingTo) || (!staging && !env.AUTH_EMAIL)) {
     throw new HttpError(503, 'sign_in_unavailable');
   }
   const now = nowSeconds();
