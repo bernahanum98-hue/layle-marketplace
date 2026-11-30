@@ -33,7 +33,8 @@ Git tarixida keng tarqalgan kalit formatlari va maxfiy fayl nomlari bo‘yicha b
 ## 3-bosqich. Katalog, buyurtma va ombor
 
 - Mahsulot moderatsiyasi, variant bo‘yicha narx va qoldiq, tasvirlarni tekshirish va R2 orqali berish.
-- Checkout paytida server tasdiqlangan variant, narx, valyuta va miqdorni qayta hisoblaydi. D1 tranzaksiyasida qoldiq yetarliligi tekshiriladi, qayta yuborilgan so‘rovlar idempotency kaliti va so‘rov xeshi orqali aniqlanadi, buyurtma hamda qoldiq birga yoziladi. Qoldiqni qaytarish ham alohida nazoratlangan holat o‘tishi bo‘ladi.
+- Checkout API faol variant, narx, valyuta va qoldiqni D1 dan tekshiradi. Buyurtma va qoldiq bitta tranzaksiyada yoziladi. Takroriy so‘rovlar idempotency kaliti va so‘rov xeshi orqali aniqlanadi. Xaridor kutayotgan buyurtmasini bekor qilganda qoldiq bir marta qaytadi. Xaridor va do‘kon egasi o‘z buyurtmalarini API orqali ko‘radi.
+- Keyingi ishlar — katalog va checkout API’sini vitrinaga ulash, haqiqiy kabinetlar, buyurtmani tasdiqlash, jo‘natish va kutayotgan buyurtmalarni muddat bo‘yicha boshqarish.
 - Tarixiy savdo bazasi ishlatilgan bo‘lsa, alohida zaxira va yangi sxemaga moslashtirish sinovi kerak. Bozor, sotuvchi, SKU va valyuta qo‘lda solishtiriladi. Narx, zaxira miqdori va mijoz ma’lumotlarining kelib chiqishi tekshiriladi.
 
 ## 4-bosqich. Xalqaro savdo, to‘lov va huquqlar

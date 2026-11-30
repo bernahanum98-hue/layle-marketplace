@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { after, before, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { pruneAuth } from '../src/auth.mjs';
@@ -15,7 +15,7 @@ const inbox = [];
 const sourceDir = fileURLToPath(new URL('../src/', import.meta.url));
 const workerOptions = {
   modulesRoot: sourceDir,
-  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs']
+  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'orders.mjs']
     .map((file) => ({ type: 'ESModule', path: sourceDir + file })),
   compatibilityDate: '2026-07-30',
 };
@@ -38,7 +38,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
 let db;
 async function migratedDatabase(runtime) {
   const database = await runtime.getD1Database('DB');
-  for (const migration of ['0001_auth.sql', '0002_marketplace.sql']) {
+  for (const migration of ['0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql']) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
     await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
   }
@@ -303,4 +303,200 @@ test('staging Email Sending delivers only to the configured inbox and its link c
   assert.equal((await request('/email/verify', { token }, browser)).status, 400);
   assert.equal((await request('/logout', null, session)).status, 204);
   assert.equal((await request('/me', undefined, session)).status, 401);
+});
+
+describe('marketplace checkout', () => {
+  const catalogPath = '/api/v1/catalog';
+  const ordersPath = '/api/v1/orders';
+  const quote = { country: 'UZ', currency: 'UZS', sellerId: 'checkout-seller' };
+  const trousers = { variantId: 'checkout-trouser', quantity: 2, unitPriceMinor: 25000 };
+  const belt = { variantId: 'checkout-belt', quantity: 1, unitPriceMinor: 10000 };
+  let buyer;
+  let seller;
+  let otherBuyer;
+
+  async function account(email) {
+    const { token, browser } = await link(email, '192.0.2.11');
+    const session = getCookie(await post('/email/verify', { token }, browser, {}, '192.0.2.11'), authCookie);
+    return { ...(await (await me(session)).json()), session };
+  }
+
+  before(async () => {
+    buyer = await account('checkout-buyer@example.test');
+    seller = await account('checkout-seller@example.test');
+    otherBuyer = await account('second-buyer@example.test');
+    await db.batch([
+      db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, 'seller')").bind(seller.id),
+      db.prepare("INSERT INTO countries VALUES ('UZ', 'Uzbekistan', '+998'), ('GB', 'United Kingdom', '+44')"),
+      db.prepare("INSERT INTO currencies VALUES ('UZS', 2)"),
+      db.prepare("INSERT INTO markets (country_code, currency_code, enabled) VALUES ('UZ', 'UZS', 1), ('GB', 'UZS', 0)"),
+      db.prepare(`
+        INSERT INTO sellers (id, owner_id, display_name, status) VALUES
+          ('checkout-seller', ?, 'Checkout Seller', 'active'),
+          ('checkout-other', ?, 'Other Seller', 'active'),
+          ('checkout-disabled', ?, 'Disabled Seller', 'suspended')
+      `).bind(seller.id, otherBuyer.id, seller.id),
+      db.prepare(`
+        INSERT INTO products (id, seller_id, name, status) VALUES
+          ('checkout-p', 'checkout-seller', 'Trousers', 'active'),
+          ('checkout-p2', 'checkout-seller', 'Belt', 'active'),
+          ('checkout-p3', 'checkout-other', 'Shoes', 'active'),
+          ('checkout-p4', 'checkout-disabled', 'Hidden', 'active'),
+          ('checkout-p5', 'checkout-seller', 'Draft', 'draft')
+      `),
+      db.prepare(`
+        INSERT INTO product_variants VALUES
+          ('checkout-trouser', 'checkout-p', 'checkout-seller', 'T1', '32/32', 'Blue', 4),
+          ('checkout-belt', 'checkout-p2', 'checkout-seller', 'B1', 'M', 'Black', 2),
+          ('checkout-cancel', 'checkout-p2', 'checkout-seller', 'B3', 'XL', 'Black', 2),
+          ('checkout-race', 'checkout-p', 'checkout-seller', 'T2', '30/32', 'Blue', 1),
+          ('checkout-other-sku', 'checkout-p3', 'checkout-other', 'S1', 'M', 'Black', 1),
+          ('checkout-empty', 'checkout-p2', 'checkout-seller', 'B2', 'L', 'Black', 0),
+          ('checkout-hidden', 'checkout-p4', 'checkout-disabled', 'H1', 'M', 'Black', 1),
+          ('checkout-draft', 'checkout-p5', 'checkout-seller', 'D1', 'M', 'Black', 1)
+      `),
+      db.prepare(`
+        INSERT INTO variant_prices VALUES
+          ('checkout-trouser', 'UZS', 25000), ('checkout-belt', 'UZS', 10000), ('checkout-cancel', 'UZS', 10000),
+          ('checkout-race', 'UZS', 25000), ('checkout-empty', 'UZS', 10000),
+          ('checkout-other-sku', 'UZS', 10000), ('checkout-hidden', 'UZS', 10000),
+          ('checkout-draft', 'UZS', 10000)
+      `),
+    ]);
+  });
+
+  function checkout(key, lines, session = buyer.session, changes = {}) {
+    return dispatch(ordersPath, {
+      method: 'POST',
+      headers: { Origin: origin, Cookie: session, 'Content-Type': 'application/json', 'Idempotency-Key': key },
+      body: JSON.stringify({ ...quote, ...changes, lines }),
+    });
+  }
+
+  function stock(id) {
+    return db.prepare('SELECT stock FROM product_variants WHERE id = ?').bind(id).first('stock');
+  }
+
+  test('catalog shows market price and availability for active products and sellers', async () => {
+    const response = await dispatch(catalogPath + '?country=UZ');
+    assert.equal(response.status, 200);
+    const { variants, nextAfter } = await response.json();
+    assert.equal(nextAfter, null);
+    assert.equal(variants.length, 6);
+    assert.equal(variants.find((item) => item.variantId === trousers.variantId).unitPriceMinor, 25000);
+    assert.deepEqual(variants.find((item) => item.variantId === 'checkout-empty'), {
+      currency: 'UZS', name: 'Belt', variantId: 'checkout-empty', sellerId: 'checkout-seller',
+      sku: 'B2', size: 'L', color: 'Black', inStock: false, unitPriceMinor: 10000,
+    });
+    assert.deepEqual((await (await dispatch(catalogPath + '?country=GB')).json()).variants, []);
+    assert.equal((await dispatch(catalogPath + '?country=invalid')).status, 400);
+    assert.deepEqual((await (await dispatch(catalogPath + '?country=UZ&after=checkout-race')).json())
+      .variants.map((item) => item.variantId), [trousers.variantId]);
+  });
+
+  test('checkout rejects unavailable or mismatched lines with no partial writes', async () => {
+    const key = 'invalid-checkout-test';
+    assert.equal((await checkout(key, [trousers], '')).status, 401);
+    const invalid = await checkout(key, [trousers, trousers]);
+    assert.equal(invalid.status, 400);
+    assert.equal((await checkout('', [trousers])).status, 400);
+    assert.equal((await checkout(key, [trousers, { ...belt, quantity: 3 }])).status, 409);
+    assert.equal((await checkout(key, [{ ...trousers, unitPriceMinor: 1 }])).status, 409);
+    assert.equal((await checkout(key, [trousers, { ...belt, variantId: 'checkout-other-sku' }])).status, 409);
+    assert.equal((await checkout(key, [trousers], buyer.session, { country: 'GB' })).status, 409);
+    assert.equal((await checkout(key, [trousers], buyer.session, { currency: 'USD' })).status, 409);
+    assert.equal(await stock(trousers.variantId), 4);
+    assert.equal(await stock(belt.variantId), 2);
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM orders WHERE buyer_id = ?').bind(buyer.id).first('n'), 0);
+  });
+
+  test('checkout and retry use immutable order snapshots and exactly one stock adjustment', async () => {
+    const key = 'successful-checkout-test';
+    const responses = await Promise.all([checkout(key, [trousers, belt]), checkout(key, [belt, trousers])]);
+    assert.deepEqual(responses.map((response) => response.status).sort(), [200, 201]);
+    const [order, replay] = await Promise.all(responses.map((response) => response.json()));
+    assert.deepEqual(replay, order);
+    assert.equal(order.subtotalMinor, 60000);
+    assert.equal(order.status, 'pending');
+    assert.equal(order.lines.find((line) => line.variantId === trousers.variantId).name, 'Trousers');
+    assert.equal(await stock(trousers.variantId), 2);
+    assert.equal(await stock(belt.variantId), 1);
+    await db.batch([
+      db.prepare("UPDATE products SET name = 'Renamed' WHERE id = 'checkout-p'"),
+      db.prepare("UPDATE variant_prices SET amount_minor = 30000 WHERE variant_id = 'checkout-trouser'"),
+    ]);
+    assert.deepEqual(await (await checkout(key, [belt, trousers])).json(), order);
+    const changed = await checkout(key, [{ ...trousers, unitPriceMinor: 30000 }, belt]);
+    assert.equal(changed.status, 409);
+    assert.deepEqual(await changed.json(), { error: 'idempotency_conflict' });
+    assert.equal(await stock(trousers.variantId), 2);
+  });
+
+  test('order details respect role and ownership, and only the buyer can restore pending stock once', async () => {
+    const key = 'cancellation-checkout-test';
+    const line = { variantId: 'checkout-cancel', quantity: 2, unitPriceMinor: 10000 };
+    const placed = await checkout(key, [line]);
+    assert.equal(placed.status, 201);
+    const createdOrder = await placed.json();
+    const url = ordersPath + '/' + createdOrder.id;
+    const detail = (session) => dispatch(url, { headers: { Cookie: session } });
+    const cancel = (session) => dispatch(url + '/cancel', { method: 'POST', headers: { Origin: origin, Cookie: session } });
+    assert.equal((await detail('')).status, 401);
+    assert.equal((await detail(otherBuyer.session)).status, 404);
+    assert.deepEqual(await (await detail(buyer.session)).json(), createdOrder);
+    assert.deepEqual(await (await detail(seller.session)).json(), createdOrder);
+    assert.equal((await cancel(seller.session)).status, 404);
+    await db.prepare("DELETE FROM user_roles WHERE user_id = ? AND role = 'seller'").bind(seller.id).run();
+    assert.equal((await detail(seller.session)).status, 404);
+    await db.prepare("UPDATE orders SET status = 'confirmed' WHERE id = ?").bind(createdOrder.id).run();
+    assert.equal((await cancel(buyer.session)).status, 409);
+    assert.equal(await stock(line.variantId), 0);
+    await db.prepare("UPDATE orders SET status = 'pending' WHERE id = ?").bind(createdOrder.id).run();
+
+    const cancellations = await Promise.all([cancel(buyer.session), cancel(buyer.session)]);
+    for (const result of cancellations) {
+      assert.equal(result.status, 200);
+      assert.equal((await result.json()).status, 'cancelled');
+    }
+    assert.equal(await stock(line.variantId), 2);
+    assert.equal((await (await checkout(key, [line])).json()).status, 'cancelled');
+    await db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, 'seller')").bind(seller.id).run();
+  });
+
+  test('account order lists are scoped to the buyer or owning seller', async () => {
+    const key = 'seller-list-checkout-test';
+    const placed = await checkout(key, [belt]);
+    assert.equal(placed.status, 201);
+    const { id, createdAt } = await placed.json();
+    const otherStore = await checkout('other-seller-list-test', [{ ...belt, variantId: 'checkout-other-sku' }],
+      buyer.session, { sellerId: 'checkout-other' });
+    assert.equal(otherStore.status, 201);
+    const otherOrder = await otherStore.json();
+    const list = (session, search = '') => dispatch(ordersPath + search, { headers: { Cookie: session } });
+
+    const buyerList = await (await list(buyer.session)).json();
+    assert.ok(buyerList.orders.some((order) => order.id === id));
+    assert.ok(buyerList.orders.some((order) => order.id === otherOrder.id));
+    assert.equal(buyerList.nextBefore, null);
+    assert.deepEqual((await (await list(otherBuyer.session)).json()).orders, []);
+    assert.ok((await (await list(seller.session, '?sellerId=checkout-seller')).json()).orders.some((order) => order.id === id));
+    assert.deepEqual((await (await list(seller.session, '?sellerId=checkout-other')).json()).orders, []);
+    assert.equal((await dispatch(ordersPath + '/' + otherOrder.id, { headers: { Cookie: seller.session } })).status, 404);
+    assert.equal((await list(otherBuyer.session, '?sellerId=checkout-seller')).status, 403);
+    assert.equal((await list('', '?sellerId=checkout-seller')).status, 401);
+    assert.equal((await list(buyer.session, '?before=invalid')).status, 400);
+    assert.ok((await (await list(buyer.session, `?before=${createdAt}.${id}`)).json()).orders.every((order) => order.id !== id));
+  });
+
+  test('two buyers competing for the final item create only one order', async () => {
+    const race = { variantId: 'checkout-race', quantity: 1, unitPriceMinor: 25000 };
+    const results = await Promise.all([
+      checkout('competing-checkout-key', [race], buyer.session),
+      checkout('competing-checkout-key', [race], otherBuyer.session),
+    ]);
+    assert.deepEqual(results.map((response) => response.status).sort(), [201, 409]);
+    assert.equal(await stock(race.variantId), 0);
+    const count = await db.prepare("SELECT count(*) AS n FROM order_lines WHERE variant_id = 'checkout-race'").first('n');
+    assert.equal(count, 1);
+  });
 });

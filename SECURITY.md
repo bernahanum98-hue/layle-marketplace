@@ -14,6 +14,7 @@ GitHub’da `Security → Report a vulnerability` mavjud bo‘lsa, shu yopiq kan
 - Login urinishlari D1 da 15 daqiqali oynada hisoblanadi. IP bo‘yicha email so‘rovi 20 ta, tasdiqlash 30 ta. Email bo‘yicha yuborish 3 ta. Chegaraga yetgan email uchun ham odatdagi `202` qaytadi. IP manzili Cloudflare bergan `CF-Connecting-IP` orqali olinadi. Hisoblagich kalitlari HMAC bilan himoyalanadi. Cron eskirgan yozuvlarni tozalaydi.
 - Staging email bog‘lanishida bitta jo‘natuvchi va bitta tasdiqlangan qabul qiluvchi sozlanadi. Worker boshqa email uchun odatdagi `202` javobini qaytaradi va havola yaratmaydi. Cloudflare bog‘lanishi ham jo‘natuvchi va qabul qiluvchini tekshiradi.
 - D1 so‘rovlari parametr bilan bajariladi. DB, email adapteri yoki so‘rov sarlavhalaridagi maxfiy tafsilotlar xato javoblari va loglarga kiritilmaydi. R2 fayllari uchun ommaviy endpoint ochilmagan.
+- Buyurtmani faqat xaridor roli yaratadi va bekor qiladi. Buyurtmani xaridor yoki faol do‘konning sotuvchi roliga ega egasi o‘qiydi. Checkout narxni serverdagi qiymat bilan solishtiradi va qoldiqni D1 tranzaksiyasida ayiradi. Bekor qilishda `pending` holati bir marta o‘zgaradi va qoldiq ayni tranzaksiyada qaytariladi.
 
 ## Maxfiy qiymatlar va muhitlar
 
