@@ -11,7 +11,7 @@ const encoder = new TextEncoder();
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const hex = (data) => Array.from(data, (byte) => byte.toString(16).padStart(2, '0')).join('');
 export const randomToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-const digest = async (value) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
+export const sha256 = async (value) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
 
 function cookie(request, name) {
   for (const item of (request.headers.get('Cookie') ?? '').split(';')) {
@@ -92,7 +92,7 @@ async function sendLink(env, email, token, origin, stagingFrom) {
     // The adapter may include recipient details in its errors.
   }
   console.error('auth_email_delivery_failed');
-  await env.DB.prepare('DELETE FROM email_challenges WHERE token_hash = ?').bind(await digest(token)).run();
+  await env.DB.prepare('DELETE FROM email_challenges WHERE token_hash = ?').bind(await sha256(token)).run();
 }
 
 export async function requestLink(request, env, ctx, origin) {
@@ -114,7 +114,7 @@ export async function requestLink(request, env, ctx, origin) {
     await env.DB.prepare(`
       INSERT INTO email_challenges (token_hash, browser_hash, email, expires_at)
       VALUES (?, ?, ?, ?)
-    `).bind(await digest(token), await digest(browser), email, nowSeconds() + linkLifetime).run();
+    `).bind(await sha256(token), await sha256(browser), email, nowSeconds() + linkLifetime).run();
     ctx.waitUntil(sendLink(env, email, token, origin, stagingFrom).catch(() => console.error('auth_email_cleanup_failed')));
   }
   return empty(202, { 'Set-Cookie': setCookie(loginCookie, browser, linkLifetime) });
@@ -133,7 +133,7 @@ export async function verifyLink(request, env) {
     DELETE FROM email_challenges
     WHERE token_hash = ? AND browser_hash = ? AND expires_at > unixepoch()
     RETURNING email
-  `).bind(await digest(token), await digest(browser)).first();
+  `).bind(await sha256(token), await sha256(browser)).first();
   if (!challenge) throw new HttpError(400, 'invalid_link');
 
   const db = env.DB;
@@ -148,11 +148,11 @@ export async function verifyLink(request, env) {
     db.prepare(`
       DELETE FROM auth_sessions WHERE token_hash = ?
         AND EXISTS (SELECT 1 FROM users WHERE verified_email = ? AND status = 'active')
-    `).bind(previousSession ? await digest(previousSession) : '', challenge.email),
+    `).bind(previousSession ? await sha256(previousSession) : '', challenge.email),
     db.prepare(`
       INSERT INTO auth_sessions (token_hash, user_id, expires_at)
       SELECT ?, id, ? FROM users WHERE verified_email = ? AND status = 'active'
-    `).bind(await digest(session), nowSeconds() + sessionLifetime, challenge.email),
+    `).bind(await sha256(session), nowSeconds() + sessionLifetime, challenge.email),
   ]);
   if (results[3].meta.changes !== 1) throw new HttpError(400, 'invalid_link');
 
@@ -162,7 +162,7 @@ export async function verifyLink(request, env) {
   return empty(204, headers);
 }
 
-export async function currentUser(request, env) {
+export async function authenticatedUser(request, env) {
   const token = cookie(request, sessionCookie);
   if (!token) throw new HttpError(401, 'sign_in_required');
 
@@ -173,16 +173,20 @@ export async function currentUser(request, env) {
     LEFT JOIN user_roles ON user_roles.user_id = users.id
     WHERE token_hash = ? AND expires_at > ? AND users.status = 'active'
     ORDER BY user_roles.role
-  `).bind(await digest(token), nowSeconds()).all();
+  `).bind(await sha256(token), nowSeconds()).all();
   if (!results.length) throw new HttpError(401, 'sign_in_required');
 
   const { id, email } = results[0];
-  return json({ id, email, roles: results.map((row) => row.role).filter(Boolean) });
+  return { id, email, roles: results.map((row) => row.role).filter(Boolean) };
+}
+
+export async function currentUser(request, env) {
+  return json(await authenticatedUser(request, env));
 }
 
 export async function signOut(request, env) {
   const token = cookie(request, sessionCookie);
-  if (token) await env.DB.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').bind(await digest(token)).run();
+  if (token) await env.DB.prepare('DELETE FROM auth_sessions WHERE token_hash = ?').bind(await sha256(token)).run();
   const headers = new Headers();
   headers.append('Set-Cookie', setCookie(sessionCookie, '', 0));
   headers.append('Set-Cookie', setCookie(loginCookie, '', 0));

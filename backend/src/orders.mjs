@@ -1,0 +1,229 @@
+import { authenticatedUser, sha256 } from './auth.mjs';
+import { HttpError, json, readJson } from './http.mjs';
+
+const countryFormat = /^[A-Z]{2}$/;
+const currencyFormat = /^[A-Z]{3}$/;
+const idFormat = /^[A-Za-z0-9_-]{1,64}$/;
+const keyFormat = /^[A-Za-z0-9_-]{16,64}$/;
+const cursorFormat = /^(\d{1,12})\.([a-f0-9-]{36})$/;
+const maxPrice = 1_000_000_000_000;
+const pageSize = 50;
+
+function matches(format, value) {
+  return typeof value === 'string' && format.test(value);
+}
+
+export async function catalog(request, env) {
+  const { searchParams } = new URL(request.url);
+  const country = searchParams.get('country');
+  const after = searchParams.get('after') ?? '';
+  if (!matches(countryFormat, country) || (after && !matches(idFormat, after))) {
+    throw new HttpError(400, 'invalid_catalog_filter');
+  }
+
+  const { results } = await env.DB.prepare(`
+    SELECT markets.currency_code AS currency, products.name,
+      product_variants.id AS variantId, product_variants.seller_id AS sellerId,
+      product_variants.sku, product_variants.size, product_variants.color,
+      product_variants.stock > 0 AS inStock, variant_prices.amount_minor AS unitPriceMinor
+    FROM markets
+    JOIN variant_prices USING (currency_code)
+    JOIN product_variants ON product_variants.id = variant_prices.variant_id
+    JOIN products ON products.id = product_variants.product_id
+    JOIN sellers ON sellers.id = product_variants.seller_id
+    WHERE markets.country_code = ? AND markets.enabled = 1
+      AND products.status = 'active' AND sellers.status = 'active'
+      AND product_variants.id > ? AND variant_prices.amount_minor <= ?
+    ORDER BY product_variants.id LIMIT ?
+  `).bind(country, after, maxPrice, pageSize + 1).all();
+
+  const variants = results.slice(0, pageSize).map((row) => ({ ...row, inStock: Boolean(row.inStock) }));
+  return json({ country, variants, nextAfter: results.length > pageSize ? variants.at(-1).variantId : null });
+}
+
+function validateCheckout(payload) {
+  const { country, currency, sellerId, lines } = payload;
+  if (!matches(countryFormat, country) || !matches(currencyFormat, currency) || !matches(idFormat, sellerId) ||
+      !Array.isArray(lines) || lines.length === 0 || lines.length > 10) {
+    throw new HttpError(400, 'invalid_checkout');
+  }
+
+  const ids = new Set();
+  const items = lines.map((line) => {
+    const { variantId, quantity, unitPriceMinor } = line ?? {};
+    if (!matches(idFormat, variantId) || ids.has(variantId) ||
+        !Number.isInteger(quantity) || quantity < 1 || quantity > 99 ||
+        !Number.isSafeInteger(unitPriceMinor) || unitPriceMinor < 1 || unitPriceMinor > maxPrice) {
+      throw new HttpError(400, 'invalid_order_line');
+    }
+    ids.add(variantId);
+    return { variantId, quantity, unitPriceMinor };
+  });
+  items.sort((first, second) => first.variantId < second.variantId ? -1 : 1);
+  return { country, currency, sellerId, lines: items };
+}
+
+const orderFields = `
+  orders.id, orders.seller_id AS sellerId, orders.country_code AS country,
+  orders.currency_code AS currency, orders.status, orders.created_at AS createdAt
+`;
+
+function orderLines(db, orderId) {
+  return db.prepare(`
+    SELECT variant_id AS variantId, sku_snapshot AS sku, name_snapshot AS name,
+      size_snapshot AS size, color_snapshot AS color, unit_price_minor AS unitPriceMinor, quantity
+    FROM order_lines WHERE order_id = ? ORDER BY variant_id
+  `).bind(orderId);
+}
+
+function orderResponse(order, lines, status = 200) {
+  const subtotalMinor = lines.reduce((total, line) => total + line.unitPriceMinor * line.quantity, 0);
+  return json({ ...order, lines, subtotalMinor }, status);
+}
+
+export async function createOrder(request, env) {
+  const buyer = await authenticatedUser(request, env);
+  if (!buyer.roles.includes('buyer')) throw new HttpError(403, 'buyer_role_required');
+  const key = request.headers.get('Idempotency-Key');
+  if (!matches(keyFormat, key)) throw new HttpError(400, 'invalid_idempotency_key');
+
+  const checkout = validateCheckout(await readJson(request));
+  const requestHash = await sha256(JSON.stringify(checkout));
+  const { country, currency, sellerId, lines } = checkout;
+  const requested = JSON.stringify(lines);
+  const db = env.DB;
+  const orderId = crypto.randomUUID();
+
+  // D1 executes the batch as one transaction. The generated order ID makes
+  // writes after a duplicate-key checkout no-ops.
+  const [inserted, , , saved] = await db.batch([
+    db.prepare(`
+      INSERT INTO orders (id, buyer_id, seller_id, country_code, currency_code, idempotency_key, request_hash)
+      SELECT ?, ?, ?, ?, ?, ?, ?
+      WHERE (
+        SELECT count(*)
+        FROM json_each(?) AS item
+        JOIN product_variants AS v ON v.id = json_extract(item.value, '$.variantId')
+        JOIN products AS p ON p.id = v.product_id AND p.seller_id = v.seller_id
+        JOIN sellers AS s ON s.id = v.seller_id
+        JOIN markets AS m ON m.country_code = ? AND m.currency_code = ? AND m.enabled = 1
+        JOIN variant_prices AS price ON price.variant_id = v.id AND price.currency_code = m.currency_code
+        WHERE v.seller_id = ? AND p.status = 'active' AND s.status = 'active'
+          AND v.stock >= json_extract(item.value, '$.quantity')
+          AND price.amount_minor = json_extract(item.value, '$.unitPriceMinor')
+      ) = ?
+      AND EXISTS (
+        SELECT 1 FROM users JOIN user_roles ON user_roles.user_id = users.id
+        WHERE users.id = ? AND users.status = 'active' AND user_roles.role = 'buyer'
+      )
+      ON CONFLICT (buyer_id, idempotency_key) DO NOTHING
+    `).bind(orderId, buyer.id, sellerId, country, currency, key, requestHash,
+      requested, country, currency, sellerId, lines.length, buyer.id),
+    db.prepare(`
+      INSERT INTO order_lines (
+        order_id, seller_id, variant_id, sku_snapshot, name_snapshot,
+        size_snapshot, color_snapshot, unit_price_minor, quantity
+      )
+      SELECT orders.id, orders.seller_id, v.id, v.sku, p.name, v.size, v.color,
+        price.amount_minor, json_extract(item.value, '$.quantity')
+      FROM orders
+      JOIN json_each(?) AS item
+      JOIN product_variants AS v ON v.id = json_extract(item.value, '$.variantId')
+      JOIN products AS p ON p.id = v.product_id
+      JOIN variant_prices AS price ON price.variant_id = v.id AND price.currency_code = orders.currency_code
+      WHERE orders.id = ?
+    `).bind(requested, orderId),
+    db.prepare(`
+      UPDATE product_variants
+      SET stock = stock - (
+        SELECT quantity FROM order_lines WHERE order_id = ? AND variant_id = product_variants.id
+      )
+      WHERE id IN (SELECT variant_id FROM order_lines WHERE order_id = ?)
+    `).bind(orderId, orderId),
+    db.prepare(`
+      SELECT ${orderFields}, orders.request_hash AS requestHash FROM orders
+      WHERE orders.buyer_id = ? AND orders.idempotency_key = ?
+    `).bind(buyer.id, key),
+  ]);
+
+  const row = saved.results[0];
+  if (!row) throw new HttpError(409, 'order_unavailable');
+  const { requestHash: previousHash, ...order } = row;
+  if (previousHash !== requestHash) throw new HttpError(409, 'idempotency_conflict');
+  const { results } = await orderLines(db, order.id).all();
+  return orderResponse(order, results, inserted.meta.changes === 1 ? 201 : 200);
+}
+
+export async function orderDetail(id, request, env) {
+  const user = await authenticatedUser(request, env);
+  const db = env.DB;
+  const order = await db.prepare(`
+    SELECT ${orderFields} FROM orders JOIN sellers ON sellers.id = orders.seller_id
+    WHERE orders.id = ? AND (
+      (? = 1 AND orders.buyer_id = ?) OR
+      (? = 1 AND sellers.owner_id = ? AND sellers.status = 'active')
+    )
+  `).bind(id, Number(user.roles.includes('buyer')), user.id, Number(user.roles.includes('seller')), user.id).first();
+  if (!order) throw new HttpError(404, 'order_not_found');
+  const { results } = await orderLines(db, order.id).all();
+  return orderResponse(order, results);
+}
+
+export async function listOrders(request, env) {
+  const user = await authenticatedUser(request, env);
+  const { searchParams } = new URL(request.url);
+  const sellerId = searchParams.get('sellerId');
+  const cursor = searchParams.get('before');
+  const bound = cursor === null ? null : cursor.match(cursorFormat);
+  if ((sellerId !== null && !matches(idFormat, sellerId)) || (cursor !== null && !bound)) {
+    throw new HttpError(400, 'invalid_order_filter');
+  }
+
+  const db = env.DB;
+  const sellerView = sellerId !== null;
+  if (!user.roles.includes(sellerView ? 'seller' : 'buyer')) throw new HttpError(403, 'order_role_required');
+  const scope = sellerView
+    ? "orders.seller_id = ? AND sellers.owner_id = ? AND sellers.status = 'active'"
+    : 'orders.buyer_id = ?';
+  const params = sellerView ? [sellerId, user.id] : [user.id];
+  const { results } = await db.prepare(`
+    SELECT ${orderFields} FROM orders JOIN sellers ON sellers.id = orders.seller_id
+    WHERE ${scope} AND (orders.created_at, orders.id) < (?, ?)
+    ORDER BY orders.created_at DESC, orders.id DESC LIMIT ?
+  `).bind(...params, bound ? Number(bound[1]) : Number.MAX_SAFE_INTEGER, bound?.[2] ?? '', pageSize + 1).all();
+
+  const orders = results.slice(0, pageSize);
+  const last = orders.at(-1);
+  return json({
+    orders,
+    nextBefore: results.length > pageSize ? `${last.createdAt}.${last.id}` : null,
+  });
+}
+
+export async function cancelOrder(id, request, env) {
+  const buyer = await authenticatedUser(request, env);
+  if (!buyer.roles.includes('buyer')) throw new HttpError(403, 'buyer_role_required');
+  const db = env.DB;
+  const pendingOrder = "SELECT id FROM orders WHERE id = ? AND buyer_id = ? AND status = 'pending'";
+  // Restore stock only while the order is pending, then close it in the same batch.
+  const [, , current, lines] = await db.batch([
+    db.prepare(`
+      UPDATE product_variants
+      SET stock = stock + (
+        SELECT quantity FROM order_lines WHERE order_id = ? AND variant_id = product_variants.id
+      )
+      WHERE id IN (SELECT variant_id FROM order_lines WHERE order_id IN (${pendingOrder}))
+    `).bind(id, id, buyer.id),
+    db.prepare(`
+      UPDATE orders SET status = 'cancelled' WHERE id IN (${pendingOrder})
+    `).bind(id, buyer.id),
+    db.prepare(`
+      SELECT ${orderFields} FROM orders WHERE orders.id = ? AND orders.buyer_id = ?
+    `).bind(id, buyer.id),
+    orderLines(db, id),
+  ]);
+  const order = current.results[0];
+  if (!order) throw new HttpError(404, 'order_not_found');
+  if (order.status !== 'cancelled') throw new HttpError(409, 'order_not_pending');
+  return orderResponse(order, lines.results);
+}

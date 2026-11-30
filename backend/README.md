@@ -26,8 +26,32 @@ npm run dev
 | POST `/api/v1/auth/email/verify` | `{"token":"…"}` va so‘rovni boshlagan brauzer cookie’si bilan sessiya yaratadi |
 | GET `/api/v1/auth/me` | Faol sessiyadan hisob identifikatori, tasdiqlangan email va rollarni qaytaradi |
 | POST `/api/v1/auth/logout` | Joriy sessiyani bekor qiladi |
+| GET `/api/v1/catalog?country=UZ` | Faol bozordagi variantlar, valyuta, narx va mavjudlik |
+| POST `/api/v1/orders` | Xaridor sessiyasi bilan bitta sotuvchiga buyurtma beradi |
+| GET `/api/v1/orders` | Xaridorning buyurtmalarini ro‘yxatlaydi. `sellerId` berilsa, sotuvchi o‘z do‘konining buyurtmalarini ko‘radi |
+| GET `/api/v1/orders/<id>` | Xaridor yoki do‘kon egasiga buyurtma va qatorlarini ko‘rsatadi |
+| POST `/api/v1/orders/<id>/cancel` | Xaridorning `pending` buyurtmasini bekor qiladi va qoldiqni qaytaradi |
 
 POST so‘rovlarida `Origin` Worker sozlamasidagi `APP_ORIGIN` bilan teng bo‘lishi shart. Email endpointlari `application/json` va ko‘pi bilan 2048 bayt qabul qiladi. Email manzilida ASCII ishlatiladi, bo‘sh joylar qirqiladi va registr kichraytiriladi. Unicode manzillar va xalqaro domenlar uchun moslik siyosati keyingi bosqichda belgilanadi.
+
+## Buyurtma API’sidan foydalanish
+
+Avval katalogdan `sellerId`, `variantId`, `currency` va `unitPriceMinor` qiymatlarini oling. Katalog javobida `nextAfter` bo‘lsa, keyingi sahifani `after` bilan so‘rang. Buyurtmalar ro‘yxati uchun `nextBefore` qiymatini `before` sifatida yuboring.
+
+`POST /api/v1/orders` uchun 16–64 belgili `Idempotency-Key` sarlavhasini yuboring. Har yangi checkout uchun yangi kalit yarating va tarmoq uzilganda ayni kalit hamda ayni mazmun bilan qayta urinib ko‘ring.
+
+```json
+{
+  "country": "UZ",
+  "currency": "UZS",
+  "sellerId": "seller-01",
+  "lines": [{ "variantId": "variant-01", "quantity": 1, "unitPriceMinor": 2500000 }]
+}
+```
+
+Worker bitta sotuvchi va ko‘pi bilan 10 ta noyob variantni qabul qiladi. Bozor, sotuvchi va mahsulot faol bo‘lishi, har bir narx va miqdor D1 dagi qiymatlarga mos kelishi shart. Buyurtma, qatorlar va qoldiq bitta tranzaksiyada yoziladi. Yangi buyurtma `201`, takror yuborilgan ayni buyurtma `200` qaytaradi. Qiymatlar o‘zgarganda, qoldiq yetmaganda yoki kalit boshqa savat uchun qayta ishlatilganda `409` qaytadi.
+
+Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi. To‘lov, yetkazish, bojxona va soliq keyingi bosqichlarda ulanadi. Ushbu API vitrinaga ulanishidan oldin stagingda tasdiqlangan bozor, sotuvchi va katalog test yozuvlari bilan tekshiriladi.
 
 ## Staging sinovi
 
