@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
@@ -34,12 +36,16 @@ const mf = new Miniflare(convertV4MiniflareOptions({
 }));
 
 let db;
-before(async () => {
-  db = await mf.getD1Database('DB');
+async function migratedDatabase(runtime) {
+  const database = await runtime.getD1Database('DB');
   for (const migration of ['0001_auth.sql', '0002_marketplace.sql']) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
-    await db.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => db.prepare(statement)));
+    await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
   }
+  return database;
+}
+before(async () => {
+  db = await migratedDatabase(mf);
 });
 after(() => mf.dispose());
 
@@ -244,4 +250,57 @@ test('marketplace foreign keys bind variants and orders to their seller and medi
   await media.put('p1/image.webp', 'private fixture');
   assert.equal(await (await media.get('p1/image.webp')).text(), 'private fixture');
   assert.equal((await dispatch('/p1/image.webp')).status, 404);
+});
+
+test('staging Email Sending delivers only to the configured inbox and its link creates a session', async (t) => {
+  const localEmail = await mkdtemp(join(tmpdir(), 'layle-staging-email-'));
+  const from = 'signin-staging@example.test';
+  const to = 'staging-inbox@example.test';
+  const staging = new Miniflare(convertV4MiniflareOptions({
+    ...workerOptions,
+    bindings: { APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32), STAGING_EMAIL_FROM: from, STAGING_EMAIL_TO: to },
+    d1Databases: { DB: 'stage-db-test' },
+    email: { send_email: [{ name: 'STAGING_EMAIL', destination_address: to, allowed_sender_addresses: [from] }] },
+    resourceTmpPath: localEmail,
+  }));
+  t.after(async () => {
+    await staging.dispose();
+    await rm(localEmail, { recursive: true, force: true });
+  });
+  const database = await migratedDatabase(staging);
+  const request = (path, body, cookie = '') => staging.dispatchFetch(origin + api + path, body === undefined
+    ? { headers: { Cookie: cookie } }
+    : {
+        method: 'POST',
+        headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: cookie },
+        body: JSON.stringify(body),
+      });
+
+  const other = await request('/email/request', { email: 'other@example.test' });
+  assert.equal(other.status, 202);
+  assert.equal(await other.text(), '');
+  assert.equal(await database.prepare('SELECT count(*) AS n FROM email_challenges').first('n'), 0);
+
+  const allowed = await request('/email/request', { email: to });
+  assert.equal(allowed.status, 202);
+  const browser = getCookie(allowed, '__Host-layle-login');
+  const [file] = await until(async () =>
+    (await readdir(localEmail, { recursive: true })).filter((path) => path.endsWith('.txt')),
+  (paths) => paths.length > 0);
+  const message = await readFile(join(localEmail, file), 'utf8');
+  assert.match(message, /15 daqiqa/);
+  const verificationUrl = new URL(message.trim().split('\n')[2]);
+  assert.equal(verificationUrl.origin, origin);
+  assert.equal(verificationUrl.pathname, '/auth/verify');
+  assert.equal(verificationUrl.search, '');
+  const token = verificationUrl.hash.slice(1);
+  assert.match(token, /^[a-f0-9]{64}$/);
+
+  const verified = await request('/email/verify', { token }, browser);
+  assert.equal(verified.status, 204);
+  const session = getCookie(verified, authCookie);
+  assert.equal((await (await request('/me', undefined, session)).json()).email, to);
+  assert.equal((await request('/email/verify', { token }, browser)).status, 400);
+  assert.equal((await request('/logout', null, session)).status, 204);
+  assert.equal((await request('/me', undefined, session)).status, 401);
 });

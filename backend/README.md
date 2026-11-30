@@ -29,9 +29,21 @@ npm run dev
 
 POST so‘rovlarida `Origin` Worker sozlamasidagi `APP_ORIGIN` bilan teng bo‘lishi shart. Email endpointlari `application/json` va ko‘pi bilan 2048 bayt qabul qiladi. Email manzilida ASCII ishlatiladi, bo‘sh joylar qirqiladi va registr kichraytiriladi. Unicode manzillar va xalqaro domenlar uchun moslik siyosati keyingi bosqichda belgilanadi.
 
-## Email adapterini ulash
+## Staging sinovi
 
-Staging konfiguratsiyasida `AUTH_EMAIL` nomli Cloudflare Service Binding ichki email Worker’iga ulanadi. Ilova binding orqali `POST https://auth-email.internal/send` ga JSON yuboradi.
+Staging uchun Cloudflare Email Sending tanlandi. Workers Free rejasida Cloudflare hisobida tasdiqlangan manzilga test xati yuborish bepul. Jo‘natuvchi sifatida Cloudflare Email Sending’da ro‘yxatga olingan domenning `signin-staging` manzili ishlatiladi. [Email Sending qo‘llanmasi](https://developers.cloudflare.com/email-service/get-started/send-emails/)
+
+1. LAYLE SHOP Cloudflare hisobida Email Sending domenini ulang va bitta sinov pochta qutisini tasdiqlang. Mavjud DNS pochta yozuvlarini ko‘rib chiqing.
+2. `wrangler.staging.example.toml` faylidan Git’ga kiritilmaydigan `wrangler.staging.toml` nusxasini oling. `APP_ORIGIN` ga staging Worker’ning aniq HTTPS manzilini qo‘ying. `STAGING_EMAIL_FROM` va `allowed_sender_addresses` ga bir xil jo‘natuvchini, `STAGING_EMAIL_TO` va `destination_address` ga bir xil tasdiqlangan test manzilini yozing.
+3. Staging uchun alohida D1 va yopiq R2 ishlating. D1 identifikatorini konfiguratsiyaga kiriting. R2 uchun ochiq `r2.dev` URL yoki ommaviy domen ishlatmang. Staging uchun mustaqil `AUTH_RATE_KEY` qiymatini Cloudflare Worker siri sifatida kiriting.
+4. Staging uchun D1 migratsiyalarini ishlating va Worker’ni `wrangler.staging.toml` konfiguratsiyasi bilan qo‘lda joylashtiring. `/api/v1/health` va `/auth/sign-in` yo‘llarini oching.
+5. Sinov manzili bilan havola so‘rang va kelgan xatni so‘rov yuborilgan brauzerda oching. Kirishni tasdiqlang, `/api/v1/auth/me` orqali hisobni tekshiring. Shu havolani qayta oching va rad etilishini tekshiring. Boshqa havolani 15 daqiqadan keyin tekshiring. Oxirida `POST /api/v1/auth/logout` dan so‘ng `/me` uchun `401` qaytishini tasdiqlang.
+
+`npm test` lokal Email Sending simulyatorida xat hosil qiladi va undagi havola bilan sessiya yaratishni tekshiradi. Lokal konfiguratsiya yuborish uchun haqiqiy xizmatga ulanmaydi.
+
+## Ichki email adapteri shartnomasi
+
+`STAGING_EMAIL` ishlatilmagan muhitda `AUTH_EMAIL` nomli Cloudflare Service Binding ichki email Worker’iga ulanishi mumkin. Ilova binding orqali `POST https://auth-email.internal/send` ga JSON yuboradi.
 
 ```json
 {
@@ -41,7 +53,7 @@ Staging konfiguratsiyasida `AUTH_EMAIL` nomli Cloudflare Service Binding ichki e
 }
 ```
 
-Adapter kirish havolasini o‘zgartirmasdan yuboradi, qabul qilsa `2xx` qaytaradi va ommaviy route bilan ochilmaydi. Xatoga uchraganda ilova havolani bekor qiladi. Pochta xizmatining o‘zi ushbu branchda tanlanmagan. Lokal integratsiya uchun `AUTH_RATE_KEY` qiymatini `backend/` ichida, mavjud `.dev.vars` faylini ustidan yozmasdan, quyidagicha yaratish mumkin.
+Adapter kirish havolasini o‘zgartirmasdan yuboradi, qabul qilsa `2xx` qaytaradi va ommaviy route bilan ochilmaydi. Xatoga uchraganda ilova havolani bekor qiladi. Lokal integratsiya uchun `AUTH_RATE_KEY` qiymatini `backend/` ichida, mavjud `.dev.vars` faylini ustidan yozmasdan, quyidagicha yaratish mumkin.
 
 ```sh
 (umask 077; set -C; node -e 'console.log("AUTH_RATE_KEY=" + require("node:crypto").randomBytes(32).toString("hex"))' > .dev.vars)

@@ -63,10 +63,23 @@ async function checkIp(request, env, scope, limit, now) {
   }
 }
 
-async function sendLink(env, email, token, origin) {
+async function sendLink(env, email, token, origin, stagingFrom) {
   const verificationUrl = new URL('/auth/verify', origin);
   verificationUrl.hash = token;
   try {
+    if (stagingFrom) {
+      await env.STAGING_EMAIL.send({
+        from: stagingFrom,
+        to: email,
+        subject: 'LAYLE SHOP · Kirishni tasdiqlash',
+        text: [
+          'LAYLE SHOP sinov hisobiga kirish uchun havolani so‘rov yuborilgan brauzerda oching.',
+          verificationUrl.href,
+          `Havola ${linkLifetime / 60} daqiqa amal qiladi. So‘rovni siz yubormagan bo‘lsangiz, xatni e’tiborsiz qoldiring.`,
+        ].join('\n\n'),
+      });
+      return;
+    }
     const response = await env.AUTH_EMAIL.fetch('https://auth-email.internal/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -83,7 +96,12 @@ async function sendLink(env, email, token, origin) {
 }
 
 export async function requestLink(request, env, ctx, origin) {
-  if (!env.AUTH_EMAIL) throw new HttpError(503, 'sign_in_unavailable');
+  const staging = Boolean(env.STAGING_EMAIL);
+  const stagingFrom = staging ? normalizeEmail(env.STAGING_EMAIL_FROM) : null;
+  const stagingTo = staging ? normalizeEmail(env.STAGING_EMAIL_TO) : null;
+  if ((staging && (!stagingFrom || !stagingTo)) || (!staging && !env.AUTH_EMAIL)) {
+    throw new HttpError(503, 'sign_in_unavailable');
+  }
   const now = nowSeconds();
   await checkIp(request, env, 'request-ip', 20, now);
   const { email: candidate } = await readJson(request);
@@ -91,13 +109,13 @@ export async function requestLink(request, env, ctx, origin) {
   if (!email) throw new HttpError(400, 'invalid_email');
 
   const browser = cookie(request, loginCookie) ?? randomToken();
-  if (await withinLimit(env, 'request-email', email, 3, now)) {
+  if ((!staging || email === stagingTo) && await withinLimit(env, 'request-email', email, 3, now)) {
     const token = randomToken();
     await env.DB.prepare(`
       INSERT INTO email_challenges (token_hash, browser_hash, email, expires_at)
       VALUES (?, ?, ?, ?)
     `).bind(await digest(token), await digest(browser), email, nowSeconds() + linkLifetime).run();
-    ctx.waitUntil(sendLink(env, email, token, origin).catch(() => console.error('auth_email_cleanup_failed')));
+    ctx.waitUntil(sendLink(env, email, token, origin, stagingFrom).catch(() => console.error('auth_email_cleanup_failed')));
   }
   return empty(202, { 'Set-Cookie': setCookie(loginCookie, browser, linkLifetime) });
 }

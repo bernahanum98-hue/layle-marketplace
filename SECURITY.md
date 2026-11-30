@@ -12,6 +12,7 @@ GitHub’da `Security → Report a vulnerability` mavjud bo‘lsa, shu yopiq kan
 - Yangi hisobga `buyer` roli beriladi. Rollar va faol hisob holati D1 dan har so‘rovda o‘qiladi. Sotuvchi va admin huquqlari tayinlash uchun ochiq endpoint mavjud emas. Vaqtincha bloklangan hisobni qayta ochishda sessiyalar saqlanadi. Hisob buzilgan bo‘lsa, operator sessiyalarni o‘chirishi kerak.
 - Worker kanonik HTTPS origin bilan ishlaydi. O‘zgarish kiritadigan so‘rovlar aynan shu `Origin` sarlavhasini talab qiladi. Auth sahifalarida nonce asosidagi CSP, barcha javoblarda `no-store` va `no-referrer` ishlatiladi. Vitrinaning demo JavaScript’i hisob Worker’i originidan xizmat qilmasligi kerak.
 - Login urinishlari D1 da 15 daqiqali oynada hisoblanadi. IP bo‘yicha email so‘rovi 20 ta, tasdiqlash 30 ta. Email bo‘yicha yuborish 3 ta. Chegaraga yetgan email uchun ham odatdagi `202` qaytadi. IP manzili Cloudflare bergan `CF-Connecting-IP` orqali olinadi. Hisoblagich kalitlari HMAC bilan himoyalanadi. Cron eskirgan yozuvlarni tozalaydi.
+- Staging email bog‘lanishida bitta jo‘natuvchi va bitta tasdiqlangan qabul qiluvchi sozlanadi. Worker boshqa email uchun odatdagi `202` javobini qaytaradi va havola yaratmaydi. Cloudflare bog‘lanishi ham jo‘natuvchi va qabul qiluvchini tekshiradi.
 - D1 so‘rovlari parametr bilan bajariladi. DB, email adapteri yoki so‘rov sarlavhalaridagi maxfiy tafsilotlar xato javoblari va loglarga kiritilmaydi. R2 fayllari uchun ommaviy endpoint ochilmagan.
 
 ## Maxfiy qiymatlar va muhitlar
