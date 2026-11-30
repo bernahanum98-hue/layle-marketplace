@@ -1,0 +1,17 @@
+{
+  "name": "layle-marketplace-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev --local --local-protocol https",
+    "db:local": "wrangler d1 migrations apply DB --local"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261127.1-beta",
+    "wrangler": "4.169.1"
+  }
+}

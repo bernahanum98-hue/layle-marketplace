@@ -866,15 +866,15 @@ function save(){try{localStorage.setItem('layle-v1',JSON.stringify(state))}catch
   render();
   window.scrollTo(0,0);
 }
-function tab(id){['buyer','seller','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render()}function art(p){let colors={towel:'#d7b791',scarf:'#a75b70',jeans:'#355b7b',bag:'#a26d4a',shirt:'#c6a7a0',bottle:'#729d85',pillow:'#d3a25f'};let paths={towel:'<rect x="35" y="30" width="130" height="105" rx="6"/><path d="M35 53H165M35 64H165M35 110H165" stroke="#fff" stroke-width="5"/>',scarf:'<path d="M40 25Q170 5 150 80L165 145Q100 120 40 150L55 80Z"/><path d="M55 80Q100 65 150 80" stroke="#fff" fill="none"/>',jeans:'<path d="M55 20H145L160 150H115L100 65L85 150H40Z"/>',bag:'<path d="M40 55H160L175 145H25Z"/><path d="M65 55V35Q100 0 135 35V55" stroke="#80512f" stroke-width="9" fill="none"/>',shirt:'<path d="M65 25L35 35L12 78L46 95L60 70V150H140V70L154 95L188 78L165 35L135 25Q100 55 65 25Z"/>',bottle:'<rect x="65" y="45" width="70" height="105" rx="12"/><rect x="79" y="20" width="42" height="32" rx="4" fill="#344c40"/><rect x="76" y="80" width="48" height="34" fill="#fff"/>',pillow:'<rect x="35" y="25" width="130" height="130" rx="20"/><path d="M100 40L150 90L100 140L50 90Z" fill="none" stroke="#fff" stroke-width="5"/>'};return `<div class="art" style="background:#f0eae1"><svg viewBox="0 0 200 170" fill="${colors[p.art]||'#94a89b'}">${paths[p.art]||paths.bag}</svg></div>`}
+function tab(id){['buyer','seller','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));render()}function art(p){let colors={towel:'#d7b791',scarf:'#a75b70',jeans:'#355b7b',bag:'#a26d4a',shirt:'#c6a7a0',bottle:'#729d85',pillow:'#d3a25f'};let paths={towel:'<rect x="35" y="30" width="130" height="105" rx="6"/><path d="M35 53H165M35 64H165M35 110H165" stroke="#fff" stroke-width="5"/>',scarf:'<path d="M40 25Q170 5 150 80L165 145Q100 120 40 150L55 80Z"/><path d="M55 80Q100 65 150 80" stroke="#fff" fill="none"/>',jeans:'<path d="M55 20H145L160 150H115L100 65L85 150H40Z"/>',bag:'<path d="M40 55H160L175 145H25Z"/><path d="M65 55V35Q100 0 135 35V55" stroke="#80512f" stroke-width="9" fill="none"/>',shirt:'<path d="M65 25L35 35L12 78L46 95L60 70V150H140V70L154 95L188 78L165 35L135 25Q100 55 65 25Z"/>',bottle:'<rect x="65" y="45" width="70" height="105" rx="12"/><rect x="79" y="20" width="42" height="32" rx="4" fill="#344c40"/><rect x="76" y="80" width="48" height="34" fill="#fff"/>',pillow:'<rect x="35" y="25" width="130" height="130" rx="20"/><path d="M100 40L150 90L100 140L50 90Z" fill="none" stroke="#fff" stroke-width="5"/>'};return `<div class="art" style="background:#f0eae1"><svg viewBox="0 0 200 170" fill="${Object.hasOwn(colors,p.art) ? colors[p.art] : '#94a89b'}">${Object.hasOwn(paths,p.art) ? paths[p.art] : paths.bag}</svg></div>`}
 function card(product) {
   const favorite = state.favorites.includes(product.id);
   return `<article class="product">${art(product)}
-    <button class="heart" aria-label="${esc(t(favorite ? 'favoriteRemove' : 'favoriteAdd'))}" aria-pressed="${favorite}" onclick="fav(${product.id})">${favorite ? '♥' : '♡'}</button>
+    <button class="heart" aria-label="${esc(t(favorite ? 'favoriteRemove' : 'favoriteAdd'))}" aria-pressed="${favorite}" onclick="fav(${Number(product.id)})">${favorite ? '♥' : '♡'}</button>
     <div class="info"><span class="muted"><bdi>${esc(product.brand)}</bdi> · ${esc(t('country'))}</span>
     <h3 dir="auto">${esc(productName(product))}</h3><span class="muted">${esc(t('sample'))}</span>
     <div class="price"><bdi>${money(product.price)}</bdi></div>
-    <button onclick="add(${product.id})">${esc(t('addCart'))}</button></div></article>`;
+    <button onclick="add(${Number(product.id)})">${esc(t('addCart'))}</button></div></article>`;
 }
 
 function fav(id) {
@@ -957,13 +957,13 @@ function render() {
   const products = cartProducts();
   $('cartlist').innerHTML = products.map(product =>
     `<div class="line"><b dir="auto">${esc(productName(product))}</b><bdi>${money(product.price)}</bdi>
-    <span dir="ltr"><button class="alt" aria-label="${esc(t('decrease'))}" onclick="qty(${product.id},-1)">−</button>
-    ${state.cart[product.id]} <button class="alt" aria-label="${esc(t('increase'))}" onclick="qty(${product.id},1)">+</button></span></div>`
+    <span dir="ltr"><button class="alt" aria-label="${esc(t('decrease'))}" onclick="qty(${Number(product.id)},-1)">−</button>
+    ${esc(state.cart[product.id])} <button class="alt" aria-label="${esc(t('increase'))}" onclick="qty(${Number(product.id)},1)">+</button></span></div>`
   ).join('') || empty('emptyCart');
   $('total').textContent = t('total') + ': ' + money(cartTotal(products));
 
   const orders = state.orders.map(order =>
-    `<div class="line"><span><bdi>#${order.id}</bdi> · <bdi>${esc(orderNames(order))}</bdi></span>
+    `<div class="line"><span><bdi>#${esc(order.id)}</bdi> · <bdi>${esc(orderNames(order))}</bdi></span>
     <b><bdi>${money(order.total)}</bdi> · ${esc(t('testOrder'))}</b></div>`
   ).join('') || empty('noOrders');
   $('orders').innerHTML = orders;
@@ -975,8 +975,8 @@ function render() {
   $('stats').textContent = `${t('productCount')}: ${state.products.length} · ${t('pendingCount')}: ${pending} · ${t('orders')}: ${state.orders.length}`;
   $('adminlist').innerHTML = state.products.map(product =>
     `<div class="line"><span><bdi>${esc(productName(product))}</bdi> · <bdi>${money(product.price)}</bdi></span>
-    <span>${product.approved ? esc(t('active')) : `<button onclick="approve(${product.id})">${esc(t('approve'))}</button>`}
-    <button class="alt" onclick="remove(${product.id})">${esc(t('remove'))}</button></span></div>`
+    <span>${product.approved ? esc(t('active')) : `<button onclick="approve(${Number(product.id)})">${esc(t('approve'))}</button>`}
+    <button class="alt" onclick="remove(${Number(product.id)})">${esc(t('remove'))}</button></span></div>`
   ).join('');
 }
 
