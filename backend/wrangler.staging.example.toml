@@ -1,0 +1,33 @@
+name = "layle-marketplace-staging"
+main = "src/worker.mjs"
+compatibility_date = "2026-07-30"
+workers_dev = true
+preview_urls = false
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[vars]
+# Replace example values in the ignored staging configuration before use.
+APP_ORIGIN = "https://layle-marketplace-staging.example.invalid"
+STAGING_EMAIL_FROM = "signin-staging@example.invalid"
+STAGING_EMAIL_TO = "staging-inbox@example.invalid"
+
+[[send_email]]
+name = "STAGING_EMAIL"
+destination_address = "staging-inbox@example.invalid"
+allowed_sender_addresses = ["signin-staging@example.invalid"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "layle-marketplace-staging"
+database_id = "00000000-0000-4000-8000-000000000002"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "layle-marketplace-staging-private-media"
+
+[triggers]
+crons = ["*/15 * * * *"]

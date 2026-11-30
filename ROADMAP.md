@@ -25,7 +25,7 @@ Git tarixida keng tarqalgan kalit formatlari va maxfiy fayl nomlari bo‘yicha b
 
 ## 2-bosqich. Hisoblarni ulash va rollarga mos panellar
 
-- Tasdiqlangan email adapterini staging muhitida ulash va yetkazish hamda qaytgan xabarlarni sinash.
+- Staging kodi Cloudflare Email Sending orqali bir dona tasdiqlangan sinov manziliga xat yuborishga tayyor. Cloudflare hisobida domen va sinov manzili tasdiqlangach, haqiqiy xat yetkazilishi va qaytgan xabarlar tekshiriladi.
 - Telefonni E.164 formatiga telefon metadata kutubxonasi bilan o‘tkazish va egalikni SMS kod bilan tekshirish. Bitta xalqaro kodni bir necha davlat ishlatishi mumkin. Qayta biriktirilgan raqamlar uchun hisob tiklash jarayoni kerak.
 - Google va Apple kirishini [OpenID Connect](https://openid.net/specs/openid-connect-core-1_0.html) asosida ulash. `state`, `nonce`, imzo va claim tekshiruvlarini joriy etish. Provayder qo‘llaydigan joyda PKCE ishlatish. Identifikatorni `issuer` va `subject` bo‘yicha saqlash. Hisoblarni bog‘lashdan oldin har ikki hisobga egalikni tekshirish.
 - Xaridor o‘z buyurtmalari va qaytarishlarini ko‘radi. Sotuvchi o‘z katalogi, qoldig‘i va jo‘natmalarini boshqaradi. Admin moderatsiya, sotuvchi holati va nizolarni yuritadi. Har bir API amali rolga va yozuvga tegishlilikka qarab tekshiriladi. Admin va imtiyozli sotuvchi amallari uchun MFA yoki qayta tasdiqlash qo‘llanadi.
