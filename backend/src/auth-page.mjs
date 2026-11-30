@@ -43,7 +43,10 @@ const verifyScript = `
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token }),
       });
-      if (result.ok) status.textContent = 'Hisobingizga kirdingiz.';
+      if (result.ok) {
+        status.textContent = 'Hisobingizga kirdingiz.';
+        document.querySelector('#account-link').hidden = false;
+      }
       else if (result.status === 400) status.textContent = 'Havola yaroqsiz yoki boshqa brauzer uchun. Yangi havola so‘rang.';
       else status.textContent = 'Kirish amalga oshmadi. Yangi havola so‘rang.';
     } catch {
@@ -56,7 +59,7 @@ export function authPage(verify) {
   const nonce = randomToken();
   const title = verify ? 'Email orqali kirishni tasdiqlash' : 'Email orqali kirish';
   const form = verify
-    ? '<button type="button" disabled>Kirishni tasdiqlash</button><p><a href="/auth/sign-in">Yangi havola so‘rash</a></p>'
+    ? '<button type="button" disabled>Kirishni tasdiqlash</button><p><a id="account-link" href="/account" hidden>Kabinetga o‘tish</a></p><p><a href="/auth/sign-in">Yangi havola so‘rash</a></p>'
     : `<form>
         <label>Email <input name="email" type="email" autocomplete="email" required maxlength="254" disabled></label>
         <button disabled>Havola yuborish</button>

@@ -6,3 +6,4 @@ node_modules/
 *.sqlite
 *.sqlite-*
 backend/wrangler.staging.toml
+backend/public/

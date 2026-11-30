@@ -13,6 +13,25 @@ function matches(format, value) {
   return typeof value === 'string' && format.test(value);
 }
 
+export async function activeMarkets(_request, env) {
+  const { results } = await env.DB.prepare(`
+    SELECT countries.code, countries.name, markets.currency_code AS currency, currencies.minor_digits AS minorDigits
+    FROM markets JOIN countries ON countries.code = markets.country_code
+    JOIN currencies ON currencies.code = markets.currency_code
+    WHERE markets.enabled = 1 ORDER BY countries.name, countries.code
+  `).all();
+  return json({ markets: results });
+}
+
+export async function ownedSellers(request, env) {
+  const user = await authenticatedUser(request, env);
+  if (!user.roles.includes('seller')) throw new HttpError(403, 'order_role_required');
+  const { results } = await env.DB.prepare(`
+    SELECT id, display_name AS name FROM sellers WHERE owner_id = ? AND status = 'active' ORDER BY display_name, id
+  `).bind(user.id).all();
+  return json({ sellers: results });
+}
+
 export async function catalog(request, env) {
   const { searchParams } = new URL(request.url);
   const country = searchParams.get('country');
@@ -25,7 +44,12 @@ export async function catalog(request, env) {
     SELECT markets.currency_code AS currency, products.name,
       product_variants.id AS variantId, product_variants.seller_id AS sellerId,
       product_variants.sku, product_variants.size, product_variants.color,
-      product_variants.stock > 0 AS inStock, variant_prices.amount_minor AS unitPriceMinor
+      product_variants.stock > 0 AS inStock, variant_prices.amount_minor AS unitPriceMinor,
+      (SELECT object_key FROM product_media
+       WHERE product_media.product_id = products.id AND object_key IN (
+         'layle-media/denim-offers/comfort.webp', 'layle-media/denim-offers/marcus.webp',
+         'layle-media/denim-offers/toronto.webp', 'layle-media/mavi-black-pro/product.webp'
+       ) ORDER BY position LIMIT 1) AS image
     FROM markets
     JOIN variant_prices USING (currency_code)
     JOIN product_variants ON product_variants.id = variant_prices.variant_id
@@ -65,7 +89,8 @@ function validateCheckout(payload) {
 
 const orderFields = `
   orders.id, orders.seller_id AS sellerId, orders.country_code AS country,
-  orders.currency_code AS currency, orders.status, orders.created_at AS createdAt
+  orders.currency_code AS currency, orders.status, orders.created_at AS createdAt,
+  (SELECT minor_digits FROM currencies WHERE code = orders.currency_code) AS minorDigits
 `;
 
 function orderLines(db, orderId) {
