@@ -1,0 +1,26 @@
+# LAYLE SHOP GLOBAL xavfsizligi
+
+## Zaiflik haqida xabar berish
+
+GitHub’da `Security → Report a vulnerability` mavjud bo‘lsa, shu yopiq kanal orqali xabar yuboring. Aks holda repozitoriy egasining tasdiqlangan shaxsiy kanalidan foydalaning. Xabarga ta’sirlangan versiya, yo‘l va xavfni tushunishga yetarli tafsilotni kiriting. Mijoz ma’lumotlarini niqoblang va maxfiy qiymatlarni xabarga qo‘shmang.
+
+## Birinchi bosqichdagi nazoratlar
+
+- Email havolasining 256 bitli tasodifiy tokeni 15 daqiqada eskiradi. D1 token va uni so‘ragan brauzer cookie’sining SHA-256 xeshlarini saqlaydi. Tasdiqlash muddati o‘tmagan tokenni shartli `DELETE … RETURNING` bilan bir marta iste’mol qiladi. Shu operatsiyadan keyin baza vaqtincha ishlamasa, foydalanuvchi yangi havola so‘raydi.
+- Havoladagi token fragmentda turadi. Tasdiqlash sahifasi fragmentni manzil satridan olib tashlaydi va foydalanuvchi tugmani bosganda uni POST orqali yuboradi. Email adapteri havolani tracking yo‘naltirishisiz jo‘natishi kerak.
+- Sessiya tokeni serverda xeshlangan holda saqlanadi. `__Host-` cookie’lari `Secure`, `HttpOnly`, `SameSite=Strict` va `Path=/` bilan yuboriladi. Kirishda joriy cookie sessiyasi almashtiriladi, chiqishda tegishli sessiya bekor qilinadi. Sessiya muddati 7 kun.
+- Yangi hisobga `buyer` roli beriladi. Rollar va faol hisob holati D1 dan har so‘rovda o‘qiladi. Sotuvchi va admin huquqlari tayinlash uchun ochiq endpoint mavjud emas. Vaqtincha bloklangan hisobni qayta ochishda sessiyalar saqlanadi. Hisob buzilgan bo‘lsa, operator sessiyalarni o‘chirishi kerak.
+- Worker kanonik HTTPS origin bilan ishlaydi. O‘zgarish kiritadigan so‘rovlar aynan shu `Origin` sarlavhasini talab qiladi. Auth sahifalarida nonce asosidagi CSP, barcha javoblarda `no-store` va `no-referrer` ishlatiladi. Vitrinaning demo JavaScript’i hisob Worker’i originidan xizmat qilmasligi kerak.
+- Login urinishlari D1 da 15 daqiqali oynada hisoblanadi. IP bo‘yicha email so‘rovi 20 ta, tasdiqlash 30 ta. Email bo‘yicha yuborish 3 ta. Chegaraga yetgan email uchun ham odatdagi `202` qaytadi. IP manzili Cloudflare bergan `CF-Connecting-IP` orqali olinadi. Hisoblagich kalitlari HMAC bilan himoyalanadi. Cron eskirgan yozuvlarni tozalaydi.
+- D1 so‘rovlari parametr bilan bajariladi. DB, email adapteri yoki so‘rov sarlavhalaridagi maxfiy tafsilotlar xato javoblari va loglarga kiritilmaydi. R2 fayllari uchun ommaviy endpoint ochilmagan.
+
+## Maxfiy qiymatlar va muhitlar
+
+`AUTH_RATE_KEY` har bir muhitda mustaqil yaratilgan 32 tasodifiy baytdan iborat hex qiymat. Lokal qiymatlar `backend/.dev.vars` da, staging va production qiymatlari Worker sirlari bo‘limida saqlanadi. Email provayder sirlari faqat email adapteriga beriladi. Lokal DB, `.dev.vars` va `.env` fayllari git ignore ro‘yxatida. Oshkor bo‘lgan kalitni provayderda bekor qiling, almashtiring va ta’sirlangan amallarni tekshiring.
+
+## Ishga tushirishdan oldingi tekshiruvlar
+
+- Staging uchun alohida Worker, D1 va yopiq R2. Alohida Worker domenida faqat auth va API. Email provayderi uchun tasdiqlangan jo‘natuvchi, SPF/DKIM/DMARC va tracking o‘chirilgan havolalar.
+- D1 va R2 kirish huquqlarini cheklash. Admin va sotuvchi imtiyozlari, MFA, yozuvga tegishlilik, audit logi va sessiyani tezkor bekor qilishni sinash. Imtiyozli panellar ishga tushguncha email oqimi xaridor hisoblari uchun mo‘ljallangan.
+- Trafik, D1 ishlatilishi va email yuborish xarajatlarini stagingda o‘lchash. Chekka tarmoqda abuse limitlari va global email kvotasi, ma’lumot saqlash muddati, tiklash amaliyoti hamda maxfiylik bo‘yicha tekshiruvlarni bajarish.
+- Staging va production migratsiyalaridan oldin zaxira olish, D1 asosiy yozuvlaridan sessiya holati o‘qilishini saqlash va production uchun alohida ruxsat olish.

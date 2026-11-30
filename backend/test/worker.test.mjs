@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { after, before, test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { pruneAuth } from '../src/auth.mjs';
+
+const origin = 'https://marketplace.example.test';
+const api = '/api/v1/auth';
+const authCookie = '__Host-layle-session';
+const inbox = [];
+const sourceDir = fileURLToPath(new URL('../src/', import.meta.url));
+const workerOptions = {
+  modulesRoot: sourceDir,
+  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs']
+    .map((file) => ({ type: 'ESModule', path: sourceDir + file })),
+  compatibilityDate: '2026-07-30',
+};
+const mf = new Miniflare(convertV4MiniflareOptions({
+  ...workerOptions,
+  bindings: { APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32) },
+  d1Databases: { DB: 'layle-db-test' },
+  r2Buckets: { MEDIA: 'layle-media-test' },
+  serviceBindings: {
+    AUTH_EMAIL: async (request) => {
+      assert.equal(request.method, 'POST');
+      assert.equal(new URL(request.url).pathname, '/send');
+      const message = await request.json();
+      inbox.push(message);
+      return new Response(null, { status: message.to === 'reject@example.test' ? 502 : 202 });
+    },
+  },
+}));
+
+let db;
+before(async () => {
+  db = await mf.getD1Database('DB');
+  for (const migration of ['0001_auth.sql', '0002_marketplace.sql']) {
+    const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
+    await db.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => db.prepare(statement)));
+  }
+});
+after(() => mf.dispose());
+
+function dispatch(path, options) {
+  return mf.dispatchFetch(origin + path, options);
+}
+
+function post(path, body, cookie = '', headers = {}, ip = '192.0.2.1') {
+  return dispatch(api + path, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, Cookie: cookie, ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function getCookie(response, name) {
+  const header = response.headers.getSetCookie().find((value) => value.startsWith(name + '='));
+  assert.ok(header);
+  assert.match(header, /; Path=\/; Max-Age=\d+; Secure; HttpOnly; SameSite=Strict$/);
+  assert.doesNotMatch(header, /Domain=/i);
+  return header.split(';')[0];
+}
+
+async function until(read, accept) {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const current = await read();
+    if (accept(current)) return current;
+    await setTimeout(10);
+  }
+  assert.fail('Timed out waiting for the local email adapter');
+}
+
+async function link(email, ip) {
+  const start = inbox.length;
+  const response = await post('/email/request', { email, role: 'admin' }, '', {}, ip);
+  assert.equal(response.status, 202);
+  assert.equal(await response.text(), '');
+  const browser = getCookie(response, '__Host-layle-login');
+  const message = await until(() => inbox.slice(start).find((item) => item.to === email.trim().toLowerCase()), Boolean);
+  const url = new URL(message.verificationUrl);
+  assert.equal(url.origin, origin);
+  assert.equal(url.pathname, '/auth/verify');
+  assert.equal(url.search, '');
+  assert.equal(message.expiresIn, 900);
+  const token = url.hash.slice(1);
+  assert.match(token, /^[a-f0-9]{64}$/);
+  return { token, browser };
+}
+
+const me = (session) => dispatch(api + '/me', { headers: { Cookie: session } });
+const sha256 = async (value) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))).toString('hex');
+
+test('routes, browser pages and transport boundaries', async () => {
+  const health = await dispatch('/api/v1/health');
+  assert.deepEqual(await health.json(), { status: 'ok' });
+  assert.equal(health.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await dispatch('/missing')).status, 404);
+  assert.equal((await dispatch(api + '/email/request')).headers.get('Allow'), 'POST');
+  assert.equal((await mf.dispatchFetch('http://marketplace.example.test/api/v1/health')).status, 421);
+  assert.equal((await mf.dispatchFetch('https://wrong.example.test/api/v1/health')).status, 421);
+  assert.equal((await post('/email/request', { email: 'buyer@example.test' }, '', { Origin: 'https://other.example.test' })).status, 403);
+  assert.equal((await dispatch(api + '/logout', { method: 'POST' })).status, 403);
+  assert.equal((await me('')).status, 401);
+
+  for (const path of ['/auth/sign-in', '/auth/verify']) {
+    const page = await dispatch(path);
+    const html = await page.text();
+    const nonce = html.match(/<script nonce="([a-f0-9]+)">/)[1];
+    assert.match(page.headers.get('Content-Security-Policy'), new RegExp("'nonce-" + nonce + "'"));
+    assert.equal(page.headers.get('Referrer-Policy'), 'no-referrer');
+    assert.match(html, /<html lang="uz">/);
+  }
+});
+
+test('invalid input is bounded and no-adapter setup fails closed', async () => {
+  assert.equal((await post('/email/request', { email: 'invalid' })).status, 400);
+  assert.equal((await post('/email/request', ['buyer@example.test'])).status, 400);
+  assert.equal((await post('/email/request', { email: 'ok@example.test' }, '', { 'Content-Type': 'text/plain' })).status, 415);
+  assert.equal((await post('/email/request', { email: 'x'.repeat(2100) })).status, 413);
+
+  const disabled = new Miniflare(convertV4MiniflareOptions({
+    ...workerOptions,
+    bindings: { APP_ORIGIN: origin },
+  }));
+  try {
+    const response = await disabled.dispatchFetch(origin + api + '/email/request', {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: '{"email":"buyer@example.test"}',
+    });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('Set-Cookie'), null);
+  } finally {
+    await disabled.dispose();
+  }
+});
+
+test('email link requires its original browser and is consumed once under concurrent requests', async () => {
+  const { token, browser } = await link('Buyer@Example.Test');
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM users').first('n'), 0);
+  assert.equal(await db.prepare('SELECT token_hash FROM email_challenges WHERE email = ?').bind('buyer@example.test').first('token_hash'), await sha256(token));
+  assert.equal((await post('/email/verify', { token })).status, 400);
+  assert.equal((await post('/email/verify', { token }, '__Host-layle-login=' + '77'.repeat(32))).status, 400);
+
+  const responses = await Promise.all([
+    post('/email/verify', { token, role: 'admin' }, browser),
+    post('/email/verify', { token, role: 'seller' }, browser),
+  ]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [204, 400]);
+  const verified = responses.find((response) => response.status === 204);
+  assert.match(verified.headers.getSetCookie().join(' '), /__Host-layle-login=; Path=\/; Max-Age=0/);
+  const session = getCookie(verified, authCookie);
+  const account = await (await me(session)).json();
+  assert.equal(account.email, 'buyer@example.test');
+  assert.deepEqual(account.roles, ['buyer']);
+  assert.equal(await db.prepare('SELECT token_hash FROM auth_sessions WHERE user_id = ?').bind(account.id).first('token_hash'), await sha256(session.split('=')[1]));
+
+  const next = await link('buyer@example.test');
+  const signedIn = await post('/email/verify', { token: next.token }, next.browser + '; ' + session);
+  const rotated = getCookie(signedIn, authCookie);
+  assert.notEqual(rotated, session);
+  assert.deepEqual(await (await me(rotated)).json(), account);
+  assert.equal((await me(session)).status, 401);
+
+  const logout = await post('/logout', null, rotated);
+  assert.equal(logout.status, 204);
+  assert.match(logout.headers.getSetCookie().join(' '), /__Host-layle-session=; Path=\/; Max-Age=0/);
+  assert.equal((await me(rotated)).status, 401);
+});
+
+test('expired links and sessions, revoked roles, disabled users and cleanup', async () => {
+  const expired = await link('expired@example.test');
+  await db.prepare("UPDATE email_challenges SET expires_at = 1 WHERE email = 'expired@example.test'").run();
+  assert.equal((await post('/email/verify', { token: expired.token }, expired.browser)).status, 400);
+
+  const first = await link('seller@example.test');
+  const verified = await post('/email/verify', { token: first.token }, first.browser);
+  const session = getCookie(verified, authCookie);
+  const { id } = await (await me(session)).json();
+  await db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, 'seller')").bind(id).run();
+  assert.deepEqual((await (await me(session)).json()).roles, ['buyer', 'seller']);
+  await db.prepare("DELETE FROM user_roles WHERE user_id = ? AND role = 'seller'").bind(id).run();
+  assert.deepEqual((await (await me(session)).json()).roles, ['buyer']);
+
+  const repeat = await link('seller@example.test');
+  await db.prepare("UPDATE users SET status = 'disabled' WHERE id = ?").bind(id).run();
+  assert.equal((await me(session)).status, 401);
+  assert.equal((await post('/email/verify', { token: repeat.token }, repeat.browser)).status, 400);
+  await db.prepare("UPDATE users SET status = 'active' WHERE id = ?").bind(id).run();
+  await db.prepare('UPDATE auth_sessions SET expires_at = 1 WHERE user_id = ?').bind(id).run();
+  assert.equal((await me(session)).status, 401);
+  await db.prepare("INSERT INTO auth_rate_limits VALUES ('expired', 1, 1)").run();
+  await pruneAuth(db);
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM auth_sessions WHERE expires_at = 1').first('n'), 0);
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM email_challenges WHERE expires_at = 1').first('n'), 0);
+  assert.equal(await db.prepare("SELECT count(*) AS n FROM auth_rate_limits WHERE key = 'expired'").first('n'), 0);
+});
+
+test('email delivery failures invalidate the challenge and throttling caps requests', async () => {
+  const rejected = await link('reject@example.test');
+  await until(() => db.prepare("SELECT count(*) AS n FROM email_challenges WHERE email = 'reject@example.test'").first('n'), (count) => count === 0);
+  assert.equal((await post('/email/verify', { token: rejected.token }, rejected.browser)).status, 400);
+  const email = 'rate@example.test';
+  for (let attempt = 0; attempt < 3; attempt++) await link(email, '192.0.2.2');
+  const limited = await post('/email/request', { email }, '', {}, '192.0.2.3');
+  assert.equal(limited.status, 202);
+  assert.equal(await db.prepare('SELECT count(*) AS n FROM email_challenges WHERE email = ?').bind(email).first('n'), 3);
+  for (let attempt = 0; attempt < 20; attempt++) {
+    assert.equal((await post('/email/request', { email }, '', {}, '192.0.2.4')).status, 202);
+  }
+  const rateResponse = await post('/email/request', { email }, '', {}, '192.0.2.4');
+  assert.equal(rateResponse.status, 429);
+  assert.match(rateResponse.headers.get('Retry-After'), /^\d+$/);
+});
+
+test('marketplace foreign keys bind variants and orders to their seller and media stays private', async () => {
+  await db.batch([
+    db.prepare("INSERT INTO users (id, verified_email) VALUES ('u', 'owner@example.test')"),
+    db.prepare("INSERT INTO users (id) VALUES ('phone-user')"),
+    db.prepare("INSERT INTO auth_identities (user_id, provider, issuer, subject) VALUES ('phone-user', 'phone', 'layle', '+12025550123'), ('u', 'google', 'https://accounts.google.com', 'stable-subject')"),
+    db.prepare("INSERT INTO countries VALUES ('TR', 'Türkiye', '+90'), ('US', 'United States', '+1'), ('CA', 'Canada', '+1')"),
+    db.prepare("INSERT INTO currencies VALUES ('TRY', 2)"),
+    db.prepare("INSERT INTO markets (country_code, currency_code) VALUES ('TR', 'TRY')"),
+    db.prepare("INSERT INTO market_locales VALUES ('TR', 'tr-TR')"),
+    db.prepare("INSERT INTO sellers (id, owner_id, display_name) VALUES ('s1', 'u', 'One'), ('s2', 'u', 'Two')"),
+    db.prepare("INSERT INTO products (id, seller_id, name) VALUES ('p1', 's1', 'Jeans')"),
+    db.prepare("INSERT INTO product_variants VALUES ('v1', 'p1', 's1', 'SKU', '32/32', 'Blue', 3)"),
+    db.prepare("INSERT INTO variant_prices VALUES ('v1', 'TRY', 4970)"),
+    db.prepare("INSERT INTO product_media VALUES ('p1', 'p1/image.webp', 0)"),
+    db.prepare("INSERT INTO orders (id, buyer_id, seller_id, country_code, currency_code, idempotency_key, request_hash) VALUES ('o1', 'u', 's1', 'TR', 'TRY', 'a', 'hash-a'), ('o2', 'u', 's2', 'TR', 'TRY', 'b', 'hash-b')"),
+    db.prepare("INSERT INTO order_lines VALUES ('o1', 's1', 'v1', 'SKU', 'Jeans', '32/32', 'Blue', 4970, 1)"),
+  ]);
+  assert.equal(await db.prepare("SELECT enabled FROM markets WHERE country_code = 'TR'").first('enabled'), 0);
+  await assert.rejects(db.prepare("INSERT INTO product_variants VALUES ('v2', 'p1', 's2', 'SKU2', '30/32', 'Blue', 0)").run(), /FOREIGN KEY/);
+  await assert.rejects(db.prepare("UPDATE product_variants SET stock = -1 WHERE id = 'v1'").run(), /CHECK constraint/);
+  await assert.rejects(db.prepare("INSERT INTO order_lines VALUES ('o2', 's2', 'v1', 'SKU', 'Jeans', '32/32', 'Blue', 4970, 1)").run(), /FOREIGN KEY/);
+  await assert.rejects(db.prepare("UPDATE orders SET idempotency_key = 'a' WHERE id = 'o2'").run(), /UNIQUE constraint/);
+  await assert.rejects(db.prepare("INSERT INTO countries VALUES ('XX', 'Invalid', '+1ab')").run(), /CHECK constraint/);
+  await assert.rejects(db.prepare("INSERT INTO auth_identities (user_id, provider, issuer, subject) VALUES ('u', 'phone', 'layle', '020 555 0123')").run(), /CHECK constraint/);
+  await assert.rejects(db.prepare("INSERT INTO auth_identities (user_id, provider, issuer, subject) VALUES ('u', 'phone', 'layle', '+12025550123')").run(), /UNIQUE constraint/);
+  const media = await mf.getR2Bucket('MEDIA');
+  await media.put('p1/image.webp', 'private fixture');
+  assert.equal(await (await media.get('p1/image.webp')).text(), 'private fixture');
+  assert.equal((await dispatch('/p1/image.webp')).status, 404);
+});

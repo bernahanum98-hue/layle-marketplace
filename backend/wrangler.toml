@@ -1,0 +1,26 @@
+name = "layle-marketplace-api"
+main = "src/worker.mjs"
+compatibility_date = "2026-07-30"
+workers_dev = false
+preview_urls = false
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+
+[vars]
+APP_ORIGIN = "https://localhost:8787"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "layle-marketplace"
+# Local development identifier. A staging configuration must supply its own database ID.
+database_id = "00000000-0000-4000-8000-000000000001"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "layle-marketplace-private-media"
+
+[triggers]
+crons = ["*/15 * * * *"]
