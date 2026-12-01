@@ -24,6 +24,7 @@ npm run dev
 | POST `/api/v1/auth/email/request` | `{"email":"buyer@example.com"}` qabul qiladi va `202` qaytaradi |
 | GET `/auth/verify` | Havoladagi tokenni tasdiqlash sahifasi |
 | POST `/api/v1/auth/email/verify` | `{"token":"…"}` va so‘rovni boshlagan brauzer cookie’si bilan sessiya yaratadi |
+| POST `/api/v1/auth/email/verify-code` | `{"email":"buyer@example.com","code":"01234567"}` qiymatlari bilan sessiya yaratadi |
 | GET `/api/v1/auth/me` | Faol sessiyadan hisob identifikatori, tasdiqlangan email va rollarni qaytaradi |
 | POST `/api/v1/auth/logout` | Joriy sessiyani bekor qiladi |
 | GET `/api/v1/markets` | Faol davlatlar, valyutalar va ularning mayda birlik aniqligi |
@@ -57,15 +58,25 @@ Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi.
 
 ## Staging sinovi
 
-Staging uchun Cloudflare Email Sending tanlandi. Workers Free rejasida Cloudflare hisobida tasdiqlangan manzilga test xati yuborish bepul. Jo‘natuvchi sifatida Cloudflare Email Sending’da ro‘yxatga olingan domenning `signin-staging` manzili ishlatiladi. [Email Sending qo‘llanmasi](https://developers.cloudflare.com/email-service/get-started/send-emails/)
+### Staging domeni bo‘lmasa
+
+Resend Free’da sinov qutisi sifatida ishlatiladigan email bilan hisob oching. Resend’ning `onboarding@resend.dev` jo‘natuvchisi test xatini shu Resend hisobiga biriktirilgan manzilga yuboradi. [Resend test jo‘natuvchisi](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) · [Free reja](https://resend.com/pricing)
+
+1. `wrangler.staging.toml` nusxasidan `[[send_email]]` blokini va `STAGING_EMAIL_FROM` qiymatini olib tashlang.
+2. Resend’da `Sending access` turidagi kalit yarating. Cloudflare Dashboard’da `layle-marketplace-staging` Worker’i sozlamalariga `STAGING_RESEND_API_KEY` va `STAGING_EMAIL_TO` sirlarini kiriting. Ikkinchisiga Resend hisobining email manzilini yozing.
+3. Pastdagi staging sinovining 4 va 5-qadamlarini bajaring. Boshqa emailga so‘rov yuborilganda Worker javob qaytaradi va xat yaratmaydi.
+
+### Tasdiqlangan Cloudflare domeni bilan
+
+Workers Free rejasida Cloudflare hisobida tasdiqlangan manzilga test xati yuborish bepul. Jo‘natuvchi sifatida Cloudflare Email Sending’da ro‘yxatga olingan domenning `signin-staging` manzili ishlatiladi. [Email Sending qo‘llanmasi](https://developers.cloudflare.com/email-service/get-started/send-emails/)
 
 1. LAYLE SHOP Cloudflare hisobida Email Sending domenini ulang va bitta sinov pochta qutisini tasdiqlang. Mavjud DNS pochta yozuvlarini ko‘rib chiqing.
 2. `wrangler.staging.example.toml` faylidan Git’ga kiritilmaydigan `wrangler.staging.toml` nusxasini oling. `APP_ORIGIN` ga staging Worker’ning aniq HTTPS manzilini qo‘ying. `STAGING_EMAIL_FROM` va `allowed_sender_addresses` ga bir xil jo‘natuvchini, `STAGING_EMAIL_TO` va `destination_address` ga bir xil tasdiqlangan test manzilini yozing.
-3. Staging uchun alohida D1 va yopiq R2 ishlating. D1 identifikatorini konfiguratsiyaga kiriting. R2 uchun ochiq `r2.dev` URL yoki ommaviy domen ishlatmang. Staging uchun mustaqil `AUTH_RATE_KEY` qiymatini Cloudflare Worker siri sifatida kiriting.
+3. Staging uchun alohida D1 ishlating va uning identifikatorini konfiguratsiyaga kiriting. Agar R2 hisobda allaqachon faol bo‘lsa, staging uchun yopiq bucket bog‘lang. Email sinovi R2 ga bog‘liq emas. Staging uchun mustaqil `AUTH_RATE_KEY` qiymatini Cloudflare Worker siri sifatida kiriting.
 4. Staging uchun D1 migratsiyalarini ishlating, `npm run build:assets` buyrug‘ini bajaring va Worker’ni `wrangler.staging.toml` konfiguratsiyasi bilan qo‘lda joylashtiring. `/shop` va `/auth/sign-in` yo‘llarini oching.
-5. Sinov manzili bilan havola so‘rang va kelgan xatni so‘rov yuborilgan brauzerda oching. Kirishni tasdiqlang, `/api/v1/auth/me` orqali hisobni tekshiring. Shu havolani qayta oching va rad etilishini tekshiring. Boshqa havolani 15 daqiqadan keyin tekshiring. Oxirida `POST /api/v1/auth/logout` dan so‘ng `/me` uchun `401` qaytishini tasdiqlang.
+5. Sinov manzili bilan xat so‘rang. Xatdagi 8 xonali kodni `/auth/sign-in#code` sahifasida, xat yuborilgan email bilan kiriting. Kabinet ochilishi va `/api/v1/auth/me` hisobni qaytarishini tekshiring. Shu kod yoki xatdagi havola qayta ishlatilganda rad etilishini tekshiring. Keyingi xatdagi havolani so‘rov yuborilgan brauzerda ochib, tasdiqlashni sinang. Oxirida `POST /api/v1/auth/logout` dan so‘ng `/me` uchun `401` qaytishini tasdiqlang.
 
-`npm test` lokal Email Sending simulyatorida xat hosil qiladi va undagi havola bilan sessiya yaratishni tekshiradi. Lokal konfiguratsiya yuborish uchun haqiqiy xizmatga ulanmaydi.
+`npm test` lokal Email Sending va Resend API simulyatorlarida xat, kod, havola va sessiya oqimlarini tekshiradi. Lokal testlar haqiqiy xat yubormaydi.
 
 ## Ichki email adapteri shartnomasi
 
@@ -75,11 +86,12 @@ Staging uchun Cloudflare Email Sending tanlandi. Workers Free rejasida Cloudflar
 {
   "to": "buyer@example.com",
   "verificationUrl": "https://account.example.com/auth/verify#<token>",
+  "code": "01234567",
   "expiresIn": 900
 }
 ```
 
-Adapter kirish havolasini o‘zgartirmasdan yuboradi, qabul qilsa `2xx` qaytaradi va ommaviy route bilan ochilmaydi. Xatoga uchraganda ilova havolani bekor qiladi. Lokal integratsiya uchun `AUTH_RATE_KEY` qiymatini `backend/` ichida, mavjud `.dev.vars` faylini ustidan yozmasdan, quyidagicha yaratish mumkin.
+Adapter 8 xonali kod va kirish havolasini o‘zgartirmasdan yuboradi, qabul qilsa `2xx` qaytaradi va ommaviy route bilan ochilmaydi. Xatoga uchraganda ilova kod va havolani bekor qiladi. Lokal integratsiya uchun `AUTH_RATE_KEY` qiymatini `backend/` ichida, mavjud `.dev.vars` faylini ustidan yozmasdan, quyidagicha yaratish mumkin.
 
 ```sh
 (umask 077; set -C; node -e 'console.log("AUTH_RATE_KEY=" + require("node:crypto").randomBytes(32).toString("hex"))' > .dev.vars)

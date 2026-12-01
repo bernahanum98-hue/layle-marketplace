@@ -8,6 +8,7 @@ import { setTimeout } from 'node:timers/promises';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { chromium } from 'playwright-core';
 import { pruneAuth } from '../src/auth.mjs';
+import worker from '../src/worker.mjs';
 
 const origin = 'https://marketplace.example.test';
 const api = '/api/v1/auth';
@@ -45,7 +46,7 @@ const mf = new Miniflare(convertV4MiniflareOptions({
 let db;
 async function migratedDatabase(runtime) {
   const database = await runtime.getD1Database('DB');
-  for (const migration of ['0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql']) {
+  for (const migration of ['0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql', '0004_email_login_code.sql']) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
     await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
   }
@@ -99,7 +100,8 @@ async function link(email, ip) {
   assert.equal(message.expiresIn, 900);
   const token = url.hash.slice(1);
   assert.match(token, /^[a-f0-9]{64}$/);
-  return { token, browser };
+  assert.match(message.code, /^[0-9]{8}$/);
+  return { token, browser, code: message.code };
 }
 
 const me = (session) => dispatch(api + '/me', { headers: { Cookie: session } });
@@ -222,6 +224,7 @@ test('email delivery failures invalidate the challenge and throttling caps reque
   const rejected = await link('reject@example.test');
   await until(() => db.prepare("SELECT count(*) AS n FROM email_challenges WHERE email = 'reject@example.test'").first('n'), (count) => count === 0);
   assert.equal((await post('/email/verify', { token: rejected.token }, rejected.browser)).status, 400);
+  assert.equal((await post('/email/verify-code', { email: 'reject@example.test', code: rejected.code })).status, 400);
   const email = 'rate@example.test';
   for (let attempt = 0; attempt < 3; attempt++) await link(email, '192.0.2.2');
   const limited = await post('/email/request', { email }, '', {}, '192.0.2.3');
@@ -233,6 +236,54 @@ test('email delivery failures invalidate the challenge and throttling caps reque
   const rateResponse = await post('/email/request', { email }, '', {}, '192.0.2.4');
   assert.equal(rateResponse.status, 429);
   assert.match(rateResponse.headers.get('Retry-After'), /^\d+$/);
+});
+
+test('email code creates one session without the original browser and consumes its link', async () => {
+  const email = 'code-buyer@example.test';
+  const ip = '192.0.2.5';
+  const old = await link(email, ip);
+  const { code, token, browser } = await link(email, ip);
+  const storedHash = (tokenHash) => db.prepare('SELECT code_hash FROM email_challenges WHERE token_hash = ?')
+    .bind(tokenHash).first('code_hash');
+  assert.equal(await storedHash(await sha256(old.token)), null);
+  const hash = await storedHash(await sha256(token));
+  assert.match(hash, /^[a-f0-9]{64}$/);
+  assert.notEqual(hash, await sha256(code));
+  assert.equal((await post('/email/verify-code', { email, code }, '',
+    { Origin: 'https://other.example.test' }, ip)).status, 403);
+  assert.equal((await post('/email/verify-code', { email: 'different@example.test', code }, '', {}, ip)).status, 400);
+  const responses = await Promise.all([
+    post('/email/verify-code', { email, code, role: 'admin' }, '', {}, ip),
+    post('/email/verify-code', { email: email.toUpperCase(), code }, '', {}, ip),
+  ]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [204, 400]);
+  const session = getCookie(responses.find((response) => response.status === 204), authCookie);
+  const user = await (await me(session)).json();
+  assert.equal(user.email, email);
+  assert.deepEqual(user.roles, ['buyer']);
+  assert.equal((await post('/email/verify', { token }, browser, {}, ip)).status, 400);
+
+  const oldLink = await post('/email/verify', { token: old.token }, old.browser + '; ' + session, {}, ip);
+  assert.equal(oldLink.status, 204);
+  assert.equal((await me(session)).status, 401);
+});
+
+test('email codes expire and lock after five incorrect guesses across clients', async () => {
+  const email = 'code-attempts@example.test';
+  const { code } = await link(email, '192.0.2.6');
+  const wrong = code === '00000000' ? '11111111' : '00000000';
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const response = await post('/email/verify-code', { email, code: wrong }, '', {}, '192.0.2.' + (10 + attempt));
+    assert.deepEqual(await response.json(), { error: 'invalid_code' });
+    assert.equal(response.status, 400);
+    const attempts = await db.prepare('SELECT code_attempts_left FROM email_challenges WHERE email = ?').bind(email).first('code_attempts_left');
+    assert.equal(attempts, 5 - attempt);
+  }
+  assert.equal((await post('/email/verify-code', { email, code }, '', {}, '192.0.2.6')).status, 400);
+
+  const expired = await link(email, '192.0.2.6');
+  await db.prepare('UPDATE email_challenges SET expires_at = 1 WHERE email = ?').bind(email).run();
+  assert.equal((await post('/email/verify-code', { email, code: expired.code }, '', {}, '192.0.2.6')).status, 400);
 });
 
 test('marketplace foreign keys bind variants and orders to their seller and media stays private', async () => {
@@ -303,7 +354,8 @@ test('staging Email Sending delivers only to the configured inbox and its link c
   (paths) => paths.length > 0);
   const message = await readFile(join(localEmail, file), 'utf8');
   assert.match(message, /15 daqiqa/);
-  const verificationUrl = new URL(message.trim().split('\n')[2]);
+  assert.match(message, /^Kirish kodi: [0-9]{8}$/m);
+  const verificationUrl = new URL(message.trim().split('\n\n')[2]);
   assert.equal(verificationUrl.origin, origin);
   assert.equal(verificationUrl.pathname, '/auth/verify');
   assert.equal(verificationUrl.search, '');
@@ -317,6 +369,128 @@ test('staging Email Sending delivers only to the configured inbox and its link c
   assert.equal((await request('/email/verify', { token }, browser)).status, 400);
   assert.equal((await request('/logout', null, session)).status, 204);
   assert.equal((await request('/me', undefined, session)).status, 401);
+});
+
+test('staging Resend accepts the original secret name and prefers the canonical binding', async (t) => {
+  const to = 'resend-inbox@example.test';
+  const calls = [];
+  const log = t.mock.method(console, 'error', () => {});
+  const staging = new Miniflare(convertV4MiniflareOptions({
+    ...workerOptions,
+    d1Databases: { DB: 'resend-stage-db-test' },
+  }));
+  t.after(() => staging.dispose());
+  const database = await migratedDatabase(staging);
+  const env = {
+    DB: database, APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32),
+    STAGING_EMAIL_TO: to, STAGIN_RESEND_API_KEY: ' test-only-key ',
+  };
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push({ url, options, message: JSON.parse(options.body) });
+    if (calls.length === 2) return new Response(null, {
+      status: 302, headers: { Location: 'https://other.example.test/' },
+    });
+    if (calls.length === 3) return Response.json({
+      name: 'validation_error',
+      message: 'You can only send testing emails to your own email address (private@example.test).',
+    }, { status: 403 });
+    return Response.json({ id: 'sandbox-test-mail' });
+  });
+  async function send(path, data, browser = '') {
+    const tasks = [];
+    const response = await worker.fetch(new Request(origin + api + path, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: browser },
+      body: JSON.stringify(data),
+    }), env, { waitUntil: (task) => tasks.push(task) });
+    await Promise.all(tasks);
+    return response;
+  }
+  const count = () => database.prepare('SELECT count(*) AS n FROM email_challenges').first('n');
+  assert.equal((await send('/email/request', { email: 'not-allowed@example.test' })).status, 202);
+  assert.equal(await count(), 0);
+  assert.equal(calls.length, 0);
+
+  const accepted = await send('/email/request', { email: to.toUpperCase() });
+  assert.equal(accepted.status, 202);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://api.resend.com/emails');
+  assert.equal(calls[0].options.method, 'POST');
+  assert.equal(calls[0].options.redirect, 'manual');
+  assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-key');
+  assert.equal(calls[0].message.from, 'LAYLE SHOP <onboarding@resend.dev>');
+  assert.equal(calls[0].message.to, to);
+  assert.match(calls[0].message.text, /^Kirish kodi: [0-9]{8}$/m);
+  const verificationUrl = new URL(calls[0].message.text.split('\n\n')[2]);
+  assert.equal(verificationUrl.origin, origin);
+  assert.equal(verificationUrl.pathname, '/auth/verify');
+  const session = await send('/email/verify', { token: verificationUrl.hash.slice(1) },
+    getCookie(accepted, '__Host-layle-login'));
+  assert.equal(session.status, 204);
+
+  env.STAGING_RESEND_API_KEY = 'canonical-test-key';
+  assert.equal((await send('/email/request', { email: to })).status, 202);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer canonical-test-key');
+  assert.equal(await count(), 0);
+  assert.equal((await send('/email/request', { email: to })).status, 202);
+  assert.equal(calls.length, 3);
+  assert.equal(await count(), 0);
+  assert.deepEqual(log.mock.calls.map((call) => call.arguments), [
+    ['auth_email_delivery_failed', { provider: 'resend', status: 302, reason: 'http_error' }],
+    ['auth_email_delivery_failed', { provider: 'resend', status: 403, reason: 'sandbox_recipient_mismatch' }],
+  ]);
+});
+
+test('staging Resend sends through workerd and does not follow provider redirects', async (t) => {
+  const to = 'resend-runtime-inbox@example.test';
+  const requests = [];
+  const staging = new Miniflare(convertV4MiniflareOptions({
+    ...workerOptions,
+    bindings: {
+      APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32),
+      STAGING_EMAIL_TO: to, STAGING_RESEND_API_KEY: 'test-only-key',
+    },
+    d1Databases: { DB: 'resend-runtime-test' },
+    outboundService: async (outbound) => {
+      const request = { url: outbound.url, auth: outbound.headers.get('Authorization') };
+      requests.push(request);
+      if (outbound.url !== 'https://api.resend.com/emails') return new Response(null, { status: 400 });
+      request.body = await outbound.json();
+      if (requests.length > 1) return new Response(null, {
+        status: 302, headers: { Location: 'https://redirect.example.test/' },
+      });
+      return Response.json({ id: 'runtime-sandbox-mail' });
+    },
+  }));
+  t.after(() => staging.dispose());
+  const database = await migratedDatabase(staging);
+  const post = (path, payload, browser = '') => staging.dispatchFetch(origin + api + path, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: browser },
+    body: JSON.stringify(payload),
+  });
+
+  const issued = await post('/email/request', { email: to });
+  assert.equal(issued.status, 202);
+  await until(() => requests[0]?.body, Boolean);
+  assert.equal(requests[0].url, 'https://api.resend.com/emails');
+  assert.equal(requests[0].auth, 'Bearer test-only-key');
+  const text = requests[0].body.text;
+  const code = text.match(/^Kirish kodi: ([0-9]{8})$/m)[1];
+  const verificationUrl = new URL(text.split('\n\n')[2]);
+  const token = verificationUrl.hash.slice(1);
+  const browser = getCookie(issued, '__Host-layle-login');
+  assert.equal((await post('/email/verify-code', { email: to, code })).status, 204);
+  assert.equal((await post('/email/verify', { token }, browser)).status, 400);
+
+  assert.equal((await post('/email/request', { email: to })).status, 202);
+  await until(() => requests.length, (length) => length === 2);
+  await until(() => database.prepare('SELECT count(*) AS n FROM email_challenges').first('n'),
+    (count) => count === 0);
+  assert.deepEqual(requests.map(({ url }) => url), [
+    'https://api.resend.com/emails', 'https://api.resend.com/emails',
+  ]);
 });
 
 describe('marketplace checkout', () => {
@@ -562,8 +736,8 @@ describe('marketplace checkout', () => {
     await buyerPage.getByRole('button', { name: 'Buyurtma berish' }).click();
     await buyerPage.getByRole('link', { name: 'Buyurtma uchun hisobingizga kiring.' }).click();
     const email = 'browser-checkout@example.test';
-    await buyerPage.getByLabel('Email').fill(email);
-    await buyerPage.getByRole('button', { name: 'Havola yuborish' }).click();
+    await buyerPage.getByLabel('Email', { exact: true }).fill(email);
+    await buyerPage.getByRole('button', { name: 'Kod va havola yuborish' }).click();
     const mail = await until(() => inbox.find((item) => item.to === email), Boolean);
     await buyerPage.goto(mail.verificationUrl);
     await buyerPage.getByRole('button', { name: 'Kirishni tasdiqlash' }).click();
@@ -581,7 +755,25 @@ describe('marketplace checkout', () => {
     await buyerPage.getByText('Buyurtma bekor qilindi.').waitFor();
     assert.equal(await stock('checkout-cancel'), 2);
     await buyerPage.getByRole('button', { name: 'Chiqish' }).click();
-    await buyerPage.getByRole('link', { name: 'Email orqali kirish' }).waitFor();
+    await buyerPage.getByRole('link', { name: 'Email orqali kirish' }).click();
+    const codeEmail = 'browser-code@example.test';
+    await buyerPage.getByLabel('Email', { exact: true }).fill(codeEmail);
+    await buyerPage.getByRole('button', { name: 'Kod va havola yuborish' }).click();
+    await buyerPage.getByText('Emailingizni tekshiring va yangi xatdagi 8 xonali kodni quyida kiriting.').waitFor();
+    assert.equal(await buyerPage.getByLabel('Hisob manzili').inputValue(), codeEmail);
+    const codeMail = await until(() => inbox.find((item) => item.to === codeEmail), Boolean);
+    const codePage = await browser.newPage({ viewport: { width: 390, height: 840 } });
+    codePage.setDefaultTimeout(6000);
+    await linkWorker(codePage);
+    await codePage.goto(codeMail.verificationUrl);
+    await codePage.getByRole('button', { name: 'Kirishni tasdiqlash' }).click();
+    await codePage.getByText('Havola yaroqsiz yoki boshqa brauzer uchun. Emaildagi kod bilan kiring.').waitFor();
+    await codePage.getByRole('link', { name: 'Emaildagi kod bilan kirish' }).click();
+    await codePage.getByLabel('Hisob manzili').fill(codeEmail);
+    await codePage.getByLabel('Kirish kodi').fill(codeMail.code);
+    await codePage.getByRole('button', { name: 'Kod bilan kirish' }).click();
+    await codePage.waitForURL(origin + '/account');
+    await codePage.getByText(codeEmail).waitFor();
     assert.deepEqual(errors, []);
 
     const sellerPage = await browser.newPage();
