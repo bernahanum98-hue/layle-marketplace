@@ -320,7 +320,7 @@ test('staging Email Sending delivers only to the configured inbox and its link c
   assert.equal((await request('/me', undefined, session)).status, 401);
 });
 
-test('staging Resend uses the sandbox sender and rejects redirects and other recipients', async (t) => {
+test('staging Resend accepts the original secret name and prefers the canonical binding', async (t) => {
   const to = 'resend-inbox@example.test';
   const calls = [];
   const log = t.mock.method(console, 'error', () => {});
@@ -332,7 +332,7 @@ test('staging Resend uses the sandbox sender and rejects redirects and other rec
   const database = await migratedDatabase(staging);
   const env = {
     DB: database, APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32),
-    STAGING_EMAIL_TO: to, STAGING_RESEND_API_KEY: 'test-only-key',
+    STAGING_EMAIL_TO: to, STAGIN_RESEND_API_KEY: 'test-only-key',
   };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, options, message: JSON.parse(options.body) });
@@ -372,8 +372,10 @@ test('staging Resend uses the sandbox sender and rejects redirects and other rec
     getCookie(accepted, '__Host-layle-login'));
   assert.equal(session.status, 204);
 
+  env.STAGING_RESEND_API_KEY = 'canonical-test-key';
   assert.equal((await send('/email/request', { email: to })).status, 202);
   assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer canonical-test-key');
   assert.equal(await count(), 0);
   assert.deepEqual(log.mock.calls.map((call) => call.arguments), [['auth_email_delivery_failed']]);
 });

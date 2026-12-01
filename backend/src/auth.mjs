@@ -63,7 +63,7 @@ async function checkIp(request, env, scope, limit, now) {
   }
 }
 
-async function sendLink(env, email, token, origin, stagingFrom) {
+async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey) {
   const verificationUrl = new URL('/auth/verify', origin);
   verificationUrl.hash = token;
   const stagingMessage = {
@@ -80,12 +80,12 @@ async function sendLink(env, email, token, origin, stagingFrom) {
       await env.STAGING_EMAIL.send({ ...stagingMessage, from: stagingFrom });
       return;
     }
-    const response = env.STAGING_RESEND_API_KEY
+    const response = stagingResendKey
       ? await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: 'Bearer ' + env.STAGING_RESEND_API_KEY,
+            Authorization: 'Bearer ' + stagingResendKey,
           },
           body: JSON.stringify({ ...stagingMessage, from: 'LAYLE SHOP <onboarding@resend.dev>' }),
           redirect: 'error',
@@ -107,7 +107,9 @@ async function sendLink(env, email, token, origin, stagingFrom) {
 }
 
 export async function requestLink(request, env, ctx, origin) {
-  const staging = Boolean(env.STAGING_EMAIL || env.STAGING_RESEND_API_KEY);
+  // The first staging deployment saved this secret under the shortened name.
+  const stagingResendKey = env.STAGING_RESEND_API_KEY || env.STAGIN_RESEND_API_KEY;
+  const staging = Boolean(env.STAGING_EMAIL || stagingResendKey);
   const stagingFrom = env.STAGING_EMAIL ? normalizeEmail(env.STAGING_EMAIL_FROM) : null;
   const stagingTo = staging ? normalizeEmail(env.STAGING_EMAIL_TO) : null;
   if ((env.STAGING_EMAIL && !stagingFrom) || (staging && !stagingTo) || (!staging && !env.AUTH_EMAIL)) {
@@ -126,7 +128,8 @@ export async function requestLink(request, env, ctx, origin) {
       INSERT INTO email_challenges (token_hash, browser_hash, email, expires_at)
       VALUES (?, ?, ?, ?)
     `).bind(await sha256(token), await sha256(browser), email, nowSeconds() + linkLifetime).run();
-    ctx.waitUntil(sendLink(env, email, token, origin, stagingFrom).catch(() => console.error('auth_email_cleanup_failed')));
+    ctx.waitUntil(sendLink(env, email, token, origin, stagingFrom, stagingResendKey)
+      .catch(() => console.error('auth_email_cleanup_failed')));
   }
   return empty(202, { 'Set-Cookie': setCookie(loginCookie, browser, linkLifetime) });
 }
