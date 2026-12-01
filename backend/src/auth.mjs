@@ -6,12 +6,23 @@ const linkLifetime = 15 * 60;
 const sessionLifetime = 7 * 24 * 60 * 60;
 const rateWindow = 15 * 60;
 const tokenFormat = /^[a-f0-9]{64}$/;
+const codeFormat = /^[0-9]{8}$/;
 const encoder = new TextEncoder();
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const hex = (data) => Array.from(data, (byte) => byte.toString(16).padStart(2, '0')).join('');
 export const randomToken = () => hex(crypto.getRandomValues(new Uint8Array(32)));
 export const sha256 = async (value) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
+
+function randomCode() {
+  const range = 100_000_000;
+  const limit = Math.floor(2 ** 32 / range) * range;
+  const draw = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(draw);
+  } while (draw[0] >= limit);
+  return String(draw[0] % range).padStart(8, '0');
+}
 
 function cookie(request, name) {
   for (const item of (request.headers.get('Cookie') ?? '').split(';')) {
@@ -38,16 +49,16 @@ function normalizeEmail(value) {
   return email;
 }
 
-async function rateKey(env, scope, value, bucket) {
+async function keyedHash(env, parts) {
   if (!tokenFormat.test(env.AUTH_RATE_KEY ?? '')) throw new HttpError(503, 'sign_in_unavailable');
   const secret = Uint8Array.from(env.AUTH_RATE_KEY.match(/../g), (pair) => parseInt(pair, 16));
   const key = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(JSON.stringify([scope, value, bucket])))));
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(JSON.stringify(parts)))));
 }
 
 async function withinLimit(env, scope, value, limit, now) {
   const bucket = Math.floor(now / rateWindow);
-  const key = await rateKey(env, scope, value, bucket);
+  const key = await keyedHash(env, [scope, value, bucket]);
   const row = await env.DB.prepare(`
     INSERT INTO auth_rate_limits (key, hits, expires_at) VALUES (?, 1, ?)
     ON CONFLICT (key) DO UPDATE SET hits = hits + 1 WHERE hits < ?
@@ -79,16 +90,17 @@ async function resendFailureReason(response) {
   return resendErrorNames.has(name) ? name : 'http_error';
 }
 
-async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey) {
+async function sendLoginEmail(env, { email, token, code }, origin, stagingFrom, stagingResendKey) {
   const verificationUrl = new URL('/auth/verify', origin);
   verificationUrl.hash = token;
   const stagingMessage = {
     to: email,
     subject: 'LAYLE SHOP · Kirishni tasdiqlash',
     text: [
-      'LAYLE SHOP sinov hisobiga kirish uchun havolani so‘rov yuborilgan brauzerda oching.',
+      `Kirish kodi: ${code}`,
+      'Kodni LAYLE SHOP kirish sahifasiga kiriting. Havoladan foydalansangiz, uni so‘rov yuborilgan brauzerda oching.',
       verificationUrl.href,
-      `Havola ${linkLifetime / 60} daqiqa amal qiladi. So‘rovni siz yubormagan bo‘lsangiz, xatni e’tiborsiz qoldiring.`,
+      `Kod va havola ${linkLifetime / 60} daqiqa amal qiladi. So‘rovni siz yubormagan bo‘lsangiz, xatni e’tiborsiz qoldiring.`,
     ].join('\n\n'),
   };
   const provider = stagingFrom ? 'cloudflare_email' : stagingResendKey ? 'resend' : 'internal';
@@ -114,7 +126,7 @@ async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey
       : await env.AUTH_EMAIL.fetch('https://auth-email.internal/send', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ to: email, verificationUrl: verificationUrl.href, expiresIn: linkLifetime }),
+          body: JSON.stringify({ to: email, verificationUrl: verificationUrl.href, code, expiresIn: linkLifetime }),
           signal: AbortSignal.timeout(5000),
         });
     status = response.status;
@@ -147,11 +159,17 @@ export async function requestLink(request, env, ctx, origin) {
   const browser = cookie(request, loginCookie) ?? randomToken();
   if ((!staging || email === stagingTo) && await withinLimit(env, 'request-email', email, 3, now)) {
     const token = randomToken();
-    await env.DB.prepare(`
-      INSERT INTO email_challenges (token_hash, browser_hash, email, expires_at)
-      VALUES (?, ?, ?, ?)
-    `).bind(await sha256(token), await sha256(browser), email, nowSeconds() + linkLifetime).run();
-    ctx.waitUntil(sendLink(env, email, token, origin, stagingFrom, stagingResendKey)
+    const code = randomCode();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE email_challenges SET code_hash = NULL WHERE email = ? AND code_hash IS NOT NULL')
+        .bind(email),
+      env.DB.prepare(`
+        INSERT INTO email_challenges (token_hash, browser_hash, email, expires_at, code_hash)
+        VALUES (?, ?, ?, ?, ?)
+      `).bind(await sha256(token), await sha256(browser), email, nowSeconds() + linkLifetime,
+        await keyedHash(env, ['email-code', email, code])),
+    ]);
+    ctx.waitUntil(sendLoginEmail(env, { email, token, code }, origin, stagingFrom, stagingResendKey)
       .catch(() => console.error('auth_email_cleanup_failed')));
   }
   return empty(202, { 'Set-Cookie': setCookie(loginCookie, browser, linkLifetime) });
@@ -172,26 +190,52 @@ export async function verifyLink(request, env) {
     RETURNING email
   `).bind(await sha256(token), await sha256(browser)).first();
   if (!challenge) throw new HttpError(400, 'invalid_link');
+  return issueSession(request, env.DB, challenge.email, 'invalid_link');
+}
 
+export async function verifyCode(request, env) {
+  await checkIp(request, env, 'verify-ip', 30, nowSeconds());
+  const { email: candidate, code } = await readJson(request);
+  const email = normalizeEmail(candidate);
+  if (!email || typeof code !== 'string' || !codeFormat.test(code)) throw new HttpError(400, 'invalid_code');
+
+  const hash = await keyedHash(env, ['email-code', email, code]);
   const db = env.DB;
+  const [, verified] = await db.batch([
+    db.prepare(`
+      UPDATE email_challenges SET code_attempts_left = code_attempts_left - 1
+      WHERE email = ? AND code_hash IS NOT NULL AND code_hash <> ?
+        AND expires_at > unixepoch() AND code_attempts_left > 0
+    `).bind(email, hash),
+    db.prepare(`
+      DELETE FROM email_challenges
+      WHERE email = ? AND code_hash = ? AND expires_at > unixepoch() AND code_attempts_left > 0
+      RETURNING email
+    `).bind(email, hash),
+  ]);
+  if (!verified.results.length) throw new HttpError(400, 'invalid_code');
+  return issueSession(request, db, email, 'invalid_code');
+}
+
+async function issueSession(request, db, email, invalidCredential) {
   const userId = crypto.randomUUID();
   const session = randomToken();
   const previousSession = cookie(request, sessionCookie);
   const results = await db.batch([
     db.prepare('INSERT INTO users (id, verified_email) VALUES (?, ?) ON CONFLICT (verified_email) DO NOTHING')
-      .bind(userId, challenge.email),
+      .bind(userId, email),
     db.prepare("INSERT INTO user_roles (user_id, role) SELECT id, 'buyer' FROM users WHERE id = ?")
       .bind(userId),
     db.prepare(`
       DELETE FROM auth_sessions WHERE token_hash = ?
         AND EXISTS (SELECT 1 FROM users WHERE verified_email = ? AND status = 'active')
-    `).bind(previousSession ? await sha256(previousSession) : '', challenge.email),
+    `).bind(previousSession ? await sha256(previousSession) : '', email),
     db.prepare(`
       INSERT INTO auth_sessions (token_hash, user_id, expires_at)
       SELECT ?, id, ? FROM users WHERE verified_email = ? AND status = 'active'
-    `).bind(await sha256(session), nowSeconds() + sessionLifetime, challenge.email),
+    `).bind(await sha256(session), nowSeconds() + sessionLifetime, email),
   ]);
-  if (results[3].meta.changes !== 1) throw new HttpError(400, 'invalid_link');
+  if (results[3].meta.changes !== 1) throw new HttpError(400, invalidCredential);
 
   const headers = new Headers();
   headers.append('Set-Cookie', setCookie(sessionCookie, session, sessionLifetime));

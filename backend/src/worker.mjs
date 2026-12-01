@@ -1,5 +1,5 @@
 import { authPage } from './auth-page.mjs';
-import { currentUser, pruneAuth, requestLink, signOut, verifyLink } from './auth.mjs';
+import { currentUser, pruneAuth, requestLink, signOut, verifyCode, verifyLink } from './auth.mjs';
 import { HttpError, json } from './http.mjs';
 import { activeMarkets, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers } from './orders.mjs';
 import { storePage } from './store-page.mjs';
@@ -10,6 +10,7 @@ const routes = new Map([
   ['/auth/verify', { GET: () => authPage(true) }],
   ['/api/v1/auth/email/request', { POST: requestLink }],
   ['/api/v1/auth/email/verify', { POST: verifyLink }],
+  ['/api/v1/auth/email/verify-code', { POST: verifyCode }],
   ['/api/v1/auth/me', { GET: currentUser }],
   ['/api/v1/auth/logout', { POST: signOut }],
   ['/api/v1/catalog', { GET: catalog }],
