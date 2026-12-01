@@ -2,6 +2,7 @@ import { adminCatalogRoute, pendingProducts } from './admin-catalog.mjs';
 import { authPage } from './auth-page.mjs';
 import { currentUser, pruneAuth, requestLink, signOut, verifyCode, verifyLink } from './auth.mjs';
 import { HttpError, json } from './http.mjs';
+import { expireReservations, reservationMarkets, updateReservationMarket } from './order-reservations.mjs';
 import {
   activeMarkets, advanceSellerOrder, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers,
 } from './orders.mjs';
@@ -22,6 +23,7 @@ const routes = new Map([
   ['/api/v1/markets', { GET: activeMarkets }],
   ['/api/v1/sellers/mine', { GET: ownedSellers }],
   ['/api/v1/admin/products', { GET: pendingProducts }],
+  ['/api/v1/admin/order-reservations', { GET: reservationMarkets, POST: updateReservationMarket }],
   ['/api/v1/orders', { GET: listOrders, POST: createOrder }],
   ['/', { GET: () => storePage('shop') }],
   ['/shop', { GET: () => storePage('shop') }],
@@ -66,6 +68,6 @@ export default {
   },
 
   async scheduled(_event, env) {
-    await Promise.all([pruneAuth(env.DB), prunePhotos(env)]);
+    await Promise.all([pruneAuth(env.DB), prunePhotos(env), expireReservations(env.DB)]);
   },
 };

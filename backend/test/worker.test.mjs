@@ -20,7 +20,7 @@ const sourceDir = fileURLToPath(new URL('../src/', import.meta.url));
 const workerOptions = {
   modulesRoot: sourceDir,
   modules: ['worker.mjs', 'admin-catalog.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'marketplace.mjs', 'orders.mjs',
-    'product-media.mjs', 'seller-catalog.mjs', 'store-page.mjs']
+    'order-reservations.mjs', 'product-media.mjs', 'seller-catalog.mjs', 'store-page.mjs']
     .map((file) => ({ type: 'ESModule', path: sourceDir + file })),
   compatibilityDate: '2026-07-30',
 };
@@ -51,7 +51,7 @@ async function migratedDatabase(runtime) {
   const database = await runtime.getD1Database('DB');
   for (const migration of [
     '0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql', '0004_email_login_code.sql', '0005_stock_version.sql',
-    '0006_catalog_review.sql',
+    '0006_catalog_review.sql', '0007_order_reservations.sql',
   ]) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
     await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
@@ -961,6 +961,57 @@ describe('marketplace checkout', () => {
     assert.equal((await sellerRequest(path, { stock: original.stock, expectedVersion: restored.stockVersion })).status, 200);
   });
 
+  test('market reservation deadlines are snapshotted and cron restores only expired pending orders', async () => {
+    const settings = '/api/v1/admin/order-reservations';
+    const getSettings = (session) => dispatch(settings, { headers: { Cookie: session } });
+    const save = (expectedMinutes, reservationMinutes, session = admin.session) => dispatch(settings, {
+      method: 'POST', headers: { Origin: origin, Cookie: session, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ country: 'UZ', expectedMinutes, reservationMinutes }),
+    });
+    assert.equal((await getSettings(seller.session)).status, 403);
+    assert.equal((await save(null, 30, seller.session)).status, 403);
+    assert.equal((await save(null, 10081)).status, 400);
+    const { markets } = await (await getSettings(admin.session)).json();
+    assert.equal(markets.find(({ country }) => country === 'UZ').reservationMinutes, null);
+    assert.equal((await save(null, 30)).status, 200);
+    assert.equal((await save(null, 60)).status, 409);
+
+    const item = { ...trousers, quantity: 1, unitPriceMinor: 30000 };
+    const before = await stock(item.variantId);
+    const place = async (key) => {
+      const result = await checkout(key, [item]);
+      assert.equal(result.status, 201);
+      return result.json();
+    };
+    const due = await place('due-reservation-order');
+    assert.equal(due.pendingExpiresAt - due.createdAt, 1800);
+    assert.equal((await save(30, 45)).status, 200);
+    const replay = await checkout('due-reservation-order', [item]);
+    assert.equal(replay.status, 200);
+    assert.equal((await replay.json()).pendingExpiresAt, due.pendingExpiresAt);
+    const confirmed = await place('confirmed-reservation-order');
+    assert.equal(confirmed.pendingExpiresAt - confirmed.createdAt, 2700);
+    assert.equal((await orderAction(confirmed.id, 'confirm', seller.session)).status, 200);
+    await db.prepare('UPDATE orders SET pending_expires_at = 1 WHERE id IN (?, ?)').bind(due.id, confirmed.id).run();
+    assert.equal((await orderAction(due.id, 'confirm', seller.session)).status, 409);
+
+    const media = await mf.getR2Bucket('MEDIA');
+    const tick = () => worker.scheduled({}, { DB: db, MEDIA: media });
+    await Promise.all([tick(), tick()]);
+    const find = async (id) => (await dispatch(ordersPath + '/' + id, { headers: { Cookie: buyer.session } })).json();
+    const expired = await find(due.id);
+    assert.equal(expired.status, 'cancelled');
+    assert.equal(expired.cancellationReason, 'expired');
+    assert.equal((await find(confirmed.id)).status, 'confirmed');
+    assert.equal(await stock(item.variantId), before - 1);
+    assert.equal((await orderAction(due.id, 'cancel', buyer.session)).status, 200);
+    assert.equal(await stock(item.variantId), before - 1);
+    assert.deepEqual(await db.prepare(`
+      SELECT status, pending_expires_at FROM orders WHERE idempotency_key = 'successful-checkout-test'
+    `).first(), { status: 'pending', pending_expires_at: null });
+    assert.equal((await save(45, null)).status, 200);
+  });
+
   test('browser connects email sign-in, checkout and buyer/seller order actions', {
     skip: !process.env.CHROMIUM_EXECUTABLE,
   }, async (t) => {
@@ -1124,5 +1175,14 @@ describe('marketplace checkout', () => {
     const picture = newProduct.getByRole('img', { name });
     await picture.scrollIntoViewIfNeeded();
     await codePage.waitForFunction((alt) => Array.from(document.images).some((image) => image.alt === alt && image.naturalWidth === 1), name);
+    const reservations = adminPage.locator('#admin-reservations');
+    await reservations.getByLabel('Savdo bozori').selectOption('UZ');
+    await reservations.getByLabel('Band qilish muddati (daqiqa)').fill('45');
+    await reservations.getByRole('button', { name: 'Muddatni saqlash' }).click();
+    await reservations.getByText('Muddat sozlamasi saqlandi.').waitFor();
+    await newProduct.getByRole('button', { name: 'Savatchaga qo‘shish' }).click();
+    await codePage.getByRole('button', { name: 'Buyurtma berish' }).click();
+    await codePage.getByRole('link', { name: 'Buyurtmani kabinetda ko‘rish' }).click();
+    await codePage.getByText(/^Band qilish muddati /).waitFor();
   });
 });

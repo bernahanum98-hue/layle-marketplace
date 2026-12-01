@@ -35,7 +35,7 @@ article p, .cart-line p { color: var(--muted); }
 .cart-controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .cart-controls input { width: 5rem; }
 #cart-total, #more-products, #more-buyer-orders, #more-seller-orders, .orders { margin-top: 1rem; }
-#seller-tools, #seller-catalog, #seller-orders, #admin-catalog { margin-top: 2rem; }
+#seller-tools, #seller-catalog, #seller-orders, #admin-catalog, #admin-reservations { margin-top: 2rem; }
 .catalog-editors { display: grid; gap: 1rem; }
 .catalog-fields { border: 0; margin: 0; padding: 0; display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; }
 .catalog-fields label { display: grid; gap: .2rem; max-width: 100%; }

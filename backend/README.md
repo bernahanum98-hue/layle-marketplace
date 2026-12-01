@@ -39,6 +39,7 @@ npm run dev
 | GET `/api/v1/admin/products/<id>` | Admin navbatdagi mahsulot variantlarini ko‘radi |
 | GET `/api/v1/admin/products/<id>/image` | Admin navbatdagi mahsulot rasmini ko‘radi |
 | POST `/api/v1/admin/products/<id>/review` | Admin mahsulotni tasdiqlaydi yoki sabab bilan rad etadi |
+| GET yoki POST `/api/v1/admin/order-reservations` | Admin bozorning band qilish muddatini ko‘radi yoki yangilaydi |
 | GET `/media/products/<id>` | Tasdiqlangan faol mahsulotning asosiy rasmini uzatadi |
 | GET `/api/v1/catalog?country=UZ` | Faol bozordagi variantlar, valyuta, narx va mavjudlik |
 | POST `/api/v1/orders` | Xaridor sessiyasi bilan bitta sotuvchiga buyurtma beradi |
@@ -84,6 +85,8 @@ Avval katalogdan `sellerId`, `variantId`, `currency` va `unitPriceMinor` qiymatl
 Worker bitta sotuvchi va ko‘pi bilan 10 ta noyob variantni qabul qiladi. Bozor, sotuvchi va mahsulot faol bo‘lishi, har bir narx va miqdor D1 dagi qiymatlarga mos kelishi shart. Buyurtma, qatorlar va qoldiq bitta tranzaksiyada yoziladi. Yangi buyurtma `201`, takror yuborilgan ayni buyurtma `200` qaytaradi. Qiymatlar o‘zgarganda, qoldiq yetmaganda yoki kalit boshqa savat uchun qayta ishlatilganda `409` qaytadi.
 
 Sotuvchi kabinetida buyurtma tafsilotlarini ochib, tasdiqlash va jo‘natilgan deb belgilash mumkin. Bu amallar buyurtma va qatorlarini `200` bilan qaytaradi, ombor qoldig‘iga tegmaydi. Buyurtma so‘ralgan holatda bo‘lsa, ayni so‘rov qayta yuborilganda ham `200` qaytadi. Joriy holat amaldagi o‘tishga mos kelmasa, `409` qaytadi. Xaridor buyurtma holatini o‘z kabinetida ko‘radi.
+
+Admin bozor sozlamasiga `country`, `reservationMinutes` va `expectedMinutes` yuboradi. Muddat 1 dan 10 080 daqiqagacha yoki muddatsiz band qilish uchun `null`. Yangi buyurtma o‘sha paytdagi muddatni saqlaydi va `pendingExpiresAt` ni Unix soniyalarida qaytaradi. Muddati o‘tgan buyurtmani tasdiqlash rad etiladi. Rejalashtirilgan Worker vazifasi uni `cancellationReason: "expired"` bilan bekor qiladi va qoldiqni qaytaradi. Worker yangilanishidan oldin `0007_order_reservations.sql` migratsiyasi qo‘llanadi.
 
 Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi. To‘lov, yetkazish, bojxona va soliq keyingi bosqichlarda ulanadi. Staging vitrinasini tekshirish uchun faol bozor, sotuvchi, mahsulot, variant va narx test yozuvlari kerak. Katalogdagi rasm D1 dagi `product_media.object_key` orqali tasdiqlangan mavjud statik rasmga biriktiriladi.
 

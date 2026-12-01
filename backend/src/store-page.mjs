@@ -48,6 +48,10 @@ const account = `
   <section id="admin-catalog" hidden>
     <h2>Mahsulot moderatsiyasi</h2>
     <div id="moderation-queue"></div>
+  </section>
+  <section id="admin-reservations" hidden>
+    <h2>Buyurtma band qilish muddati</h2>
+    <div id="reservation-settings"></div>
   </section>`;
 
 export function storePage(page) {
