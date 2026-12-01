@@ -4,6 +4,7 @@ import { HttpError, json } from './http.mjs';
 import {
   activeMarkets, advanceSellerOrder, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers,
 } from './orders.mjs';
+import { sellerCatalogRoute } from './seller-catalog.mjs';
 import { storePage } from './store-page.mjs';
 
 const routes = new Map([
@@ -44,7 +45,7 @@ export default {
       if (url.pathname.startsWith('/shop-assets/') && env.ASSETS && ['GET', 'HEAD'].includes(request.method)) {
         return await env.ASSETS.fetch(request);
       }
-      const route = routes.get(url.pathname) ?? orderRoute(url.pathname);
+      const route = routes.get(url.pathname) ?? orderRoute(url.pathname) ?? sellerCatalogRoute(url.pathname);
       if (!route) throw new HttpError(404, 'not_found');
       if (!Object.hasOwn(route, request.method)) {
         throw new HttpError(405, 'method_not_allowed', { Allow: Object.keys(route).join(', ') });

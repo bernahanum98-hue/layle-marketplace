@@ -35,7 +35,16 @@ article p, .cart-line p { color: var(--muted); }
 .cart-controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .cart-controls input { width: 5rem; }
 #cart-total, #more-products, #more-buyer-orders, #more-seller-orders, .orders { margin-top: 1rem; }
-#buyer-orders + #seller-orders { margin-top: 2rem; }
+#seller-tools, #seller-catalog, #seller-orders { margin-top: 2rem; }
+.catalog-editors { display: grid; gap: 1rem; }
+.catalog-fields { border: 0; margin: 0; padding: 0; display: flex; gap: .75rem; flex-wrap: wrap; align-items: end; }
+.catalog-fields label { display: grid; gap: .2rem; max-width: 100%; }
+.catalog-fields :is(input, select) { width: min(15rem, 100%); }
+.catalog-status { margin-top: .45rem; color: var(--muted); }
+.catalog-status:empty { margin: 0; }
+.catalog-product { padding: .8rem; border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); }
+.catalog-product summary { cursor: pointer; font-weight: 650; overflow-wrap: anywhere; }
+.catalog-product > .catalog-editors { margin-top: 1rem; }
 .order-detail { padding-top: .65rem; }
 .order-detail ul { padding-inline-start: 1.3rem; }
 :focus-visible { outline: 3px solid #a33b21; outline-offset: 3px; }

@@ -29,6 +29,11 @@ npm run dev
 | POST `/api/v1/auth/logout` | Joriy sessiyani bekor qiladi |
 | GET `/api/v1/markets` | Faol davlatlar, valyutalar va ularning mayda birlik aniqligi |
 | GET `/api/v1/sellers/mine` | Sotuvchi roliga ega hisobning faol do‘konlari |
+| GET yoki POST `/api/v1/sellers/<sellerId>/products` | Mahsulotlarni sahifalab ko‘rish yoki qoralama yaratish |
+| GET yoki POST `/api/v1/sellers/<sellerId>/products/<id>` | Variantlarni ko‘rish yoki mahsulot nomi va holatini yangilash |
+| POST `/api/v1/sellers/<sellerId>/products/<id>/variants` | Yangi SKU, razmer va rang yaratish |
+| POST `/api/v1/sellers/<sellerId>/variants/<id>/stock` | Variantning sotuvga mavjud qoldig‘ini yangilash |
+| POST `/api/v1/sellers/<sellerId>/variants/<id>/price` | Variant narxini sozlangan valyutada yozish |
 | GET `/api/v1/catalog?country=UZ` | Faol bozordagi variantlar, valyuta, narx va mavjudlik |
 | POST `/api/v1/orders` | Xaridor sessiyasi bilan bitta sotuvchiga buyurtma beradi |
 | GET `/api/v1/orders` | Xaridorning buyurtmalarini ro‘yxatlaydi. `sellerId` berilsa, sotuvchi o‘z do‘konining buyurtmalarini ko‘radi |
@@ -38,6 +43,16 @@ npm run dev
 | POST `/api/v1/orders/<id>/ship` | Faol do‘kon egasi `confirmed` buyurtmasini `shipped` deb belgilaydi |
 
 POST so‘rovlarida `Origin` Worker sozlamasidagi `APP_ORIGIN` bilan teng bo‘lishi shart. Email endpointlari `application/json` va ko‘pi bilan 2048 bayt qabul qiladi. Email manzilida ASCII ishlatiladi, bo‘sh joylar qirqiladi va registr kichraytiriladi. Unicode manzillar va xalqaro domenlar uchun moslik siyosati keyingi bosqichda belgilanadi.
+
+## Sotuvchi katalogi
+
+Kabinetda faol do‘konni tanlang va mahsulot qoralamasini yarating. SKU, razmer va rang variantini qo‘shing. Sotuvga chiqarish uchun kamida bitta variantga sozlangan valyutada narx kiriting. Vitrina faqat mahsulot faol bo‘lganida va tanlangan bozor valyutasida narx mavjud bo‘lganida variantni ko‘rsatadi.
+
+- Mahsulot yaratishda `id` va `name`, variant yaratishda `id`, `sku`, `size` va `color` yuboriladi. Yaratish uchun UUID ishlating. Tarmoq uzilsa, ayni UUID va qiymatlar bilan qayta yuborish mumkin.
+- Mahsulotni yangilashda `name`, `status`, `expectedName` va `expectedStatus` yuboriladi. Joriy qiymat o‘zgargan bo‘lsa, sahifani qayta yuklang. Holatlar `draft`, `active` va `archived`.
+- Narx uchun `currency`, `amountMinor` va `expectedAmountMinor` yuboriladi. Birinchi narxda kutilayotgan qiymat `null`. `amountMinor` valyutaning mayda birligidagi musbat butun son va eng ko‘pi bilan 1 000 000 000 000.
+- Qoldiq uchun `stock` va variantni o‘qiganda olingan `stockVersion` qiymatini `expectedVersion` sifatida yuboring. 0 dan 1 000 000 000 gacha bo‘lgan sotuvga mavjud miqdorni kiriting. `409` qaytsa, variantni qayta ochib, joriy qoldiqni tekshiring.
+- Mahsulotlar va variantlarda `nextAfter` berilsa, keyingi sahifani `after` bilan so‘rang. Worker yangilanishidan oldin D1 ga `0005_stock_version.sql` migratsiyasini qo‘llang.
 
 ## Buyurtma API’sidan foydalanish
 

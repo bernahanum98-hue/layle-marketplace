@@ -1,17 +1,23 @@
+import { sellerCatalog } from './seller-catalog.js';
+
 const $ = (id) => document.getElementById(id);
 const api = '/api/v1';
 const cartStorage = 'layle-shop-cart';
 
 class ApiError extends Error {
-  constructor(status) {
+  constructor(status, code) {
     super('Request failed');
     this.status = status;
+    this.code = code;
   }
 }
 
 async function request(path, options) {
   const response = await fetch(api + path, options);
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    throw new ApiError(response.status, failure?.error);
+  }
   return response.status === 204 ? null : response.json();
 }
 
@@ -419,18 +425,21 @@ async function openAccount(user) {
   if (user.roles.includes('seller')) {
     pending.push((async () => {
       const { sellers } = await request('/sellers/mine');
-      $('seller-orders').hidden = false;
+      $('seller-tools').hidden = false;
       const select = $('seller');
       const seller = orderList('seller');
+      const products = sellerCatalog({ request, post, element, action });
       select.replaceChildren(...sellers.map(({ name, id }) => new Option(name, id)));
       select.disabled = !sellers.length;
       if (!sellers.length) {
-        $('seller-list').append(element('p', 'Faol do‘kon yo‘q.'));
+        $('seller-products').append(element('p', 'Faol do‘kon yo‘q.'));
+        $('seller-orders').hidden = true;
         return;
       }
-      select.addEventListener('change', () => void seller.load({ sellerId: select.value }));
+      const load = (sellerId) => Promise.all([products.load(sellerId), seller.load({ sellerId })]);
+      select.addEventListener('change', () => void load(select.value));
       seller.more.addEventListener('click', () => void seller.load({ sellerId: select.value, append: true }));
-      await seller.load({ sellerId: select.value });
+      await load(select.value);
     })());
   }
   await Promise.all(pending);
