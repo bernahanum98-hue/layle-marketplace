@@ -4,7 +4,7 @@ import { currentUser, pruneAuth, requestLink, signOut, verifyCode, verifyLink } 
 import { HttpError, json } from './http.mjs';
 import { expireReservations, reservationMarkets, updateReservationMarket } from './order-reservations.mjs';
 import {
-  activeMarkets, advanceSellerOrder, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers,
+  activeMarkets, advanceSellerOrder, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers, receiveOrder,
 } from './orders.mjs';
 import { productMediaRoute, prunePhotos } from './product-media.mjs';
 import { sellerCatalogRoute } from './seller-catalog.mjs';
@@ -31,11 +31,12 @@ const routes = new Map([
 ]);
 
 function orderRoute(path) {
-  const match = path.match(/^\/api\/v1\/orders\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:\/(cancel|confirm|ship))?$/);
+  const match = path.match(/^\/api\/v1\/orders\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:\/(cancel|confirm|ship|receive))?$/);
   if (!match) return undefined;
   const [, id, action] = match;
   if (!action) return { GET: orderDetail.bind(null, id) };
   if (action === 'cancel') return { POST: cancelOrder.bind(null, id) };
+  if (action === 'receive') return { POST: receiveOrder.bind(null, id) };
   return { POST: advanceSellerOrder.bind(null, id, action) };
 }
 

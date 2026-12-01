@@ -22,6 +22,7 @@ GitHub’da `Security → Report a vulnerability` mavjud bo‘lsa, shu yopiq kan
 - Mahsulot navbatga yuborilganda nom, variantlar va rasm o‘zgarishlari bloklanadi. Admin qarori uchun 10 daqiqadan yangi sessiya kerak. D1 navbat versiyasi, faol admin roli va mahsulot holatini yozish vaqtida tekshiradi. Qaror, sabab, vaqt va admin identifikatori auditga yoziladi.
 - Rasm yuklashda 2 MiB, 4096 × 4096 piksel va JPEG/PNG format chegaralari Worker’da tekshiriladi. Worker javobida aniqlangan MIME turi va `nosniff` ishlatiladi. Bog‘lanmagan va almashtirilgan yuklamalar R2 dan rejalashtirilgan vazifa orqali o‘chiriladi.
 - Band qilish muddati checkout vaqtida buyurtmaga yoziladi. Tasdiqlash amali server vaqtini tekshiradi. Rejalashtirilgan bekor qilish qoldiq va buyurtma holatini bitta D1 tranzaksiyasida yangilaydi. Faqat tasdiqlanmagan va muddati o‘tgan buyurtmalar tanlanadi.
+- Kargo nomi va kuzatuv raqami faqat buyurtmaga kirish huquqiga ega xaridor va sotuvchiga qaytadi. Sotuvchi ularni jo‘natish vaqtida yozadi. Yetkazilgan holatga o‘tkazish huquqi buyurtmaning xaridoriga beriladi. Kargo qiymatlari DOM matni sifatida ko‘rsatiladi.
 - Worker vitrinasida katalog va buyurtma qiymatlari DOM matni sifatida yoziladi. CSP faqat shu origindagi tashqi JavaScript, CSS va rasmlarga ruxsat beradi. Brauzerning `sessionStorage` xotirasida savat va qayta urinish kaliti saqlanadi. Sessiya tokeni `HttpOnly` cookie orqali yuritiladi.
 
 ## Maxfiy qiymatlar va muhitlar
