@@ -243,12 +243,12 @@ async function issueSession(request, db, email, invalidCredential) {
   return empty(204, headers);
 }
 
-export async function authenticatedUser(request, env) {
+export async function authenticatedUser(request, env, { maxSessionAge } = {}) {
   const token = cookie(request, sessionCookie);
   if (!token) throw new HttpError(401, 'sign_in_required');
 
   const { results } = await env.DB.prepare(`
-    SELECT users.id, users.verified_email AS email, user_roles.role
+    SELECT users.id, users.verified_email AS email, user_roles.role, auth_sessions.expires_at AS sessionExpiresAt
     FROM auth_sessions
     JOIN users ON users.id = auth_sessions.user_id
     LEFT JOIN user_roles ON user_roles.user_id = users.id
@@ -256,6 +256,9 @@ export async function authenticatedUser(request, env) {
     ORDER BY user_roles.role
   `).bind(await sha256(token), nowSeconds()).all();
   if (!results.length) throw new HttpError(401, 'sign_in_required');
+  if (maxSessionAge !== undefined && results[0].sessionExpiresAt - sessionLifetime < nowSeconds() - maxSessionAge) {
+    throw new HttpError(403, 'reauthentication_required');
+  }
 
   const { id, email } = results[0];
   return { id, email, roles: results.map((row) => row.role).filter(Boolean) };

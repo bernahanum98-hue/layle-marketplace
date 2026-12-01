@@ -1,3 +1,4 @@
+import { loadModeration } from './admin-catalog.js';
 import { sellerCatalog } from './seller-catalog.js';
 
 const $ = (id) => document.getElementById(id);
@@ -191,9 +192,9 @@ async function openShop(user) {
 
   function productCard(variant, market) {
     const card = element('article');
-    if (variant.image) {
+    if (variant.imageUrl || variant.image) {
       const image = element('img');
-      image.src = '/shop-assets/' + variant.image;
+      image.src = variant.imageUrl || '/shop-assets/' + variant.image;
       image.alt = variant.name;
       image.loading = 'lazy';
       card.append(image);
@@ -441,6 +442,10 @@ async function openAccount(user) {
       seller.more.addEventListener('click', () => void seller.load({ sellerId: select.value, append: true }));
       await load(select.value);
     })());
+  }
+  if (user.roles.includes('admin')) {
+    $('admin-catalog').hidden = false;
+    pending.push(loadModeration({ request, post, element, action }));
   }
   await Promise.all(pending);
 }

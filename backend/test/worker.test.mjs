@@ -13,11 +13,14 @@ import worker from '../src/worker.mjs';
 const origin = 'https://marketplace.example.test';
 const api = '/api/v1/auth';
 const authCookie = '__Host-layle-session';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgaHAAAAFEAMERbpc7AAAAAElFTkSuQmCC', 'base64');
+const jpeg = Buffer.from('/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AH//Z', 'base64');
 const inbox = [];
 const sourceDir = fileURLToPath(new URL('../src/', import.meta.url));
 const workerOptions = {
   modulesRoot: sourceDir,
-  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'marketplace.mjs', 'orders.mjs', 'seller-catalog.mjs', 'store-page.mjs']
+  modules: ['worker.mjs', 'admin-catalog.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'marketplace.mjs', 'orders.mjs',
+    'product-media.mjs', 'seller-catalog.mjs', 'store-page.mjs']
     .map((file) => ({ type: 'ESModule', path: sourceDir + file })),
   compatibilityDate: '2026-07-30',
 };
@@ -48,6 +51,7 @@ async function migratedDatabase(runtime) {
   const database = await runtime.getD1Database('DB');
   for (const migration of [
     '0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql', '0004_email_login_code.sql', '0005_stock_version.sql',
+    '0006_catalog_review.sql',
   ]) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
     await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
@@ -505,6 +509,7 @@ describe('marketplace checkout', () => {
   let buyer;
   let seller;
   let otherBuyer;
+  let admin;
 
   async function account(email) {
     const { token, browser } = await link(email, '192.0.2.11');
@@ -516,8 +521,10 @@ describe('marketplace checkout', () => {
     buyer = await account('checkout-buyer@example.test');
     seller = await account('checkout-seller@example.test');
     otherBuyer = await account('second-buyer@example.test');
+    admin = await account('catalog-admin@example.test');
     await db.batch([
       db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, 'seller')").bind(seller.id),
+      db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, 'admin')").bind(admin.id),
       db.prepare("INSERT INTO countries VALUES ('UZ', 'Uzbekistan', '+998'), ('GB', 'United Kingdom', '+44')"),
       db.prepare("INSERT INTO currencies VALUES ('UZS', 2)"),
       db.prepare("INSERT INTO markets (country_code, currency_code, enabled) VALUES ('UZ', 'UZS', 1), ('GB', 'UZS', 0)"),
@@ -528,12 +535,12 @@ describe('marketplace checkout', () => {
           ('checkout-disabled', ?, 'Disabled Seller', 'suspended')
       `).bind(seller.id, otherBuyer.id, seller.id),
       db.prepare(`
-        INSERT INTO products (id, seller_id, name, status) VALUES
-          ('checkout-p', 'checkout-seller', 'Trousers', 'active'),
-          ('checkout-p2', 'checkout-seller', 'Belt', 'active'),
-          ('checkout-p3', 'checkout-other', 'Shoes', 'active'),
-          ('checkout-p4', 'checkout-disabled', 'Hidden', 'active'),
-          ('checkout-p5', 'checkout-seller', 'Draft', 'draft')
+        INSERT INTO products (id, seller_id, name, status, moderation_state) VALUES
+          ('checkout-p', 'checkout-seller', 'Trousers', 'active', 'approved'),
+          ('checkout-p2', 'checkout-seller', 'Belt', 'active', 'approved'),
+          ('checkout-p3', 'checkout-other', 'Shoes', 'active', 'approved'),
+          ('checkout-p4', 'checkout-disabled', 'Hidden', 'active', 'approved'),
+          ('checkout-p5', 'checkout-seller', 'Draft', 'draft', 'draft')
       `),
       db.prepare(`
         INSERT INTO product_variants (id, product_id, seller_id, sku, size, color, stock) VALUES
@@ -596,7 +603,7 @@ describe('marketplace checkout', () => {
     assert.deepEqual(variants.find((item) => item.variantId === 'checkout-empty'), {
       currency: 'UZS', name: 'Belt', variantId: 'checkout-empty', sellerId: 'checkout-seller',
       sku: 'B2', size: 'L', color: 'Black', inStock: false, unitPriceMinor: 10000,
-      image: 'layle-media/denim-offers/comfort.webp',
+      image: 'layle-media/denim-offers/comfort.webp', imageUrl: null,
     });
     assert.deepEqual((await (await dispatch(catalogPath + '?country=GB')).json()).variants, []);
     assert.equal((await dispatch(catalogPath + '?country=invalid')).status, 400);
@@ -779,7 +786,7 @@ describe('marketplace checkout', () => {
     assert.equal(await stock(fulfillment.variantId), winner === 'confirmed' ? available - 1 : available);
   });
 
-  test('sellers publish and archive their own priced products across configured currencies', async () => {
+  test('sellers manage prices and submit products for audited administration review', async () => {
     const products = 'checkout-seller/products';
     const draft = { id: crypto.randomUUID(), name: 'Yangi kurtka' };
     const product = products + '/' + draft.id;
@@ -794,12 +801,14 @@ describe('marketplace checkout', () => {
 
     const created = await sellerRequest(products, draft);
     assert.equal(created.status, 201);
-    assert.deepEqual(await created.json(), { ...draft, status: 'draft' });
+    assert.deepEqual(await created.json(), {
+      ...draft, status: 'draft', moderationState: 'draft', moderationVersion: 0, hasPhoto: 0, reviewReason: null,
+    });
     assert.equal((await sellerRequest(products, draft)).status, 200);
     const listing = await (await sellerRequest(products)).json();
     assert.equal(listing.products.filter(({ id }) => id === draft.id).length, 1);
     assert.equal((await sellerRequest(products + '?after=bad/cursor')).status, 400);
-    const publish = { name: 'Yangi kurtka', status: 'active', expectedName: draft.name, expectedStatus: 'draft' };
+    const publish = { name: draft.name, status: 'active', expectedName: draft.name, expectedStatus: 'draft', expectedModerationVersion: 0 };
     const missingPrice = await sellerRequest(product, publish);
     assert.equal(missingPrice.status, 409);
     assert.deepEqual(await missingPrice.json(), { error: 'product_needs_price' });
@@ -824,9 +833,90 @@ describe('marketplace checkout', () => {
     const storefrontItem = async () => (await (await dispatch(catalogPath + '?country=UZ')).json())
       .variants.find(({ variantId }) => variantId === variant.id);
     assert.equal(await storefrontItem(), undefined);
+
+    const image = '/api/v1/sellers/' + product + '/image';
+    const publicImage = '/media/products/' + draft.id;
+    const upload = (body, type = 'image/png', session = seller.session) => dispatch(image, {
+      method: 'POST', headers: { Origin: origin, Cookie: session, 'Content-Type': type }, body,
+    });
+    const sellerImage = () => dispatch(image, { headers: { Cookie: seller.session } });
+    const media = await mf.getR2Bucket('MEDIA');
+    assert.equal((await upload(png, 'image/png', buyer.session)).status, 403);
+    assert.equal((await upload('<svg/>', 'image/svg+xml')).status, 415);
+    assert.equal((await upload('<html>')).status, 400);
+    const oversized = await worker.fetch(new Request(origin + image, {
+      method: 'POST', headers: { Origin: origin, Cookie: seller.session, 'Content-Type': 'image/png' },
+      body: Buffer.alloc(2 * 1024 * 1024 + 1),
+    }), { APP_ORIGIN: origin, DB: db, MEDIA: media });
+    assert.equal(oversized.status, 413);
+    assert.equal((await upload(jpeg, 'image/jpeg')).status, 201);
+    assert.equal((await sellerImage()).headers.get('Content-Type'), 'image/jpeg');
+    const photoKey = () => db.prepare('SELECT photo_key FROM products WHERE id = ?').bind(draft.id).first('photo_key');
+    const previousKey = await photoKey();
+    assert.equal((await upload(png)).status, 201);
+    assert.notEqual(await photoKey(), previousKey);
+    await db.prepare('UPDATE product_photo_uploads SET created_at = unixepoch() - 1000 WHERE product_id = ?')
+      .bind(draft.id).run();
+    await worker.scheduled({}, { DB: db, MEDIA: media });
+    assert.equal(await media.head(previousKey), null);
+    assert.ok(await media.head(await photoKey()));
+    assert.equal((await dispatch(publicImage)).status, 404);
+    assert.equal((await dispatch(image)).status, 401);
+    assert.deepEqual(Buffer.from(await (await sellerImage()).arrayBuffer()), png);
+
+    const submitted = await sellerRequest(product, publish);
+    assert.equal(submitted.status, 200);
+    const submittedProduct = await submitted.json();
+    assert.equal(submittedProduct.moderationState, 'pending');
     assert.equal((await sellerRequest(product, publish)).status, 200);
-    assert.equal((await sellerRequest(product, publish)).status, 200);
+    assert.equal(await storefrontItem(), undefined);
+    assert.equal((await upload(png)).status, 404);
+    assert.equal((await sellerRequest(product + '/variants', {
+      ...variant, id: crypto.randomUUID(), sku: 'J-FROZEN', size: '46',
+    })).status, 409);
+
+    const adminPath = '/api/v1/admin/products/' + draft.id;
+    const adminGet = (path, session = admin.session) => dispatch(path, { headers: { Cookie: session } });
+    const review = (decision, moderationVersion, reason = '', session = admin.session) => dispatch(adminPath + '/review', {
+      method: 'POST', headers: { Origin: origin, Cookie: session, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision, moderationVersion, reason }),
+    });
+    assert.equal((await adminGet('/api/v1/admin/products', seller.session)).status, 403);
+    assert.equal((await review('approved', submittedProduct.moderationVersion, '', seller.session)).status, 403);
+    const queue = await (await adminGet('/api/v1/admin/products')).json();
+    assert.ok(queue.products.some(({ id, hasPhoto }) => id === draft.id && hasPhoto));
+    assert.equal((await (await adminGet(adminPath)).json()).variants[0].sku, variant.sku);
+    assert.equal((await adminGet(adminPath + '/image')).status, 200);
+    const adminToken = await sha256(admin.session.slice(authCookie.length + 1));
+    await db.prepare('UPDATE auth_sessions SET expires_at = expires_at - 601 WHERE token_hash = ?').bind(adminToken).run();
+    try {
+      const staleSession = await review('approved', submittedProduct.moderationVersion);
+      assert.equal(staleSession.status, 403);
+      assert.deepEqual(await staleSession.json(), { error: 'reauthentication_required' });
+    } finally {
+      await db.prepare('UPDATE auth_sessions SET expires_at = expires_at + 601 WHERE token_hash = ?').bind(adminToken).run();
+    }
+    assert.equal((await review('rejected', submittedProduct.moderationVersion)).status, 400);
+    const reason = 'Rasmni tekshirib qayta yuboring.';
+    assert.equal((await review('rejected', submittedProduct.moderationVersion, reason)).status, 200);
+    const rejected = (await (await sellerRequest(product)).json()).product;
+    assert.equal(rejected.reviewReason, reason);
+    assert.equal((await dispatch(publicImage)).status, 404);
+    const resubmit = await sellerRequest(product, { ...publish, expectedModerationVersion: rejected.moderationVersion });
+    assert.equal(resubmit.status, 200);
+    const pendingAgain = await resubmit.json();
+    assert.equal((await review('approved', submittedProduct.moderationVersion)).status, 409);
+    const decisions = await Promise.all([
+      review('approved', pendingAgain.moderationVersion), review('approved', pendingAgain.moderationVersion),
+    ]);
+    assert.deepEqual(decisions.map(({ status }) => status).sort(), [200, 409]);
+    assert.equal(await db.prepare('SELECT count(*) AS n FROM product_reviews WHERE product_id = ?').bind(draft.id).first('n'), 2);
     assert.equal((await storefrontItem()).unitPriceMinor, 20550);
+    assert.equal((await storefrontItem()).imageUrl, publicImage);
+    const photo = await dispatch(publicImage);
+    assert.equal(photo.headers.get('Content-Type'), 'image/png');
+    assert.equal(photo.headers.get('X-Content-Type-Options'), 'nosniff');
+    assert.deepEqual(Buffer.from(await photo.arrayBuffer()), png);
     const details = await (await sellerRequest(product)).json();
     assert.deepEqual(details.variants, [{
       ...variant, stock: 0, stockVersion: 0, prices: [
@@ -834,9 +924,11 @@ describe('marketplace checkout', () => {
       ],
     }]);
     assert.equal((await sellerRequest(product, {
-      name: 'Kurtka', status: 'archived', expectedName: draft.name, expectedStatus: 'active',
+      name: draft.name, status: 'archived', expectedName: draft.name, expectedStatus: 'active',
+      expectedModerationVersion: pendingAgain.moderationVersion,
     })).status, 200);
     assert.equal(await storefrontItem(), undefined);
+    assert.equal((await dispatch(publicImage)).status, 404);
     assert.equal((await sellerRequest(product, publish)).status, 409);
   });
 
@@ -1005,12 +1097,32 @@ describe('marketplace checkout', () => {
     await editable.getByLabel('Sotuvga mavjud qoldiq').fill('3');
     await editable.getByRole('button', { name: 'Qoldiqni saqlash' }).click();
     await editable.getByText('Qoldiq saqlandi.').waitFor();
+    await editable.getByLabel('Mahsulot rasmi').setInputFiles({ name: 'product.png', mimeType: 'image/png', buffer: png });
+    await editable.getByRole('button', { name: 'Rasmni yuklash' }).click();
+    await editable.getByText('Rasm saqlandi.').waitFor();
     await editable.getByLabel('Mahsulot holati').selectOption('active');
     await editable.getByRole('button', { name: 'Mahsulotni saqlash' }).click();
-    await editable.getByText(name + ' · Sotuvda', { exact: true }).waitFor();
+    await editable.getByText(name + ' · Ko‘rib chiqilmoqda', { exact: true }).waitFor();
+    const adminPage = await browser.newPage();
+    adminPage.setDefaultTimeout(6000);
+    await linkWorker(adminPage);
+    await adminPage.context().addCookies([{
+      name: authCookie, value: admin.session.slice(authCookie.length + 1), url: origin,
+      httpOnly: true, secure: true, sameSite: 'Strict',
+    }]);
+    await adminPage.goto(origin + '/account');
+    const card = adminPage.locator('#admin-catalog').getByRole('article').filter({ hasText: name });
+    await card.getByRole('button', { name: 'Ko‘rib chiqish' }).click();
+    await card.getByText('BROWSER-COAT-1 · XXL · Yashil', { exact: true }).waitFor();
+    await card.getByRole('img', { name }).waitFor();
+    await card.getByRole('button', { name: 'Tasdiqlash', exact: true }).click();
+    await adminPage.getByText('Mahsulot tasdiqlandi.').waitFor();
     await codePage.goto(origin + '/shop');
     const newProduct = codePage.getByRole('article').filter({ hasText: name });
     await newProduct.getByRole('button', { name: 'Savatchaga qo‘shish' }).waitFor();
     await newProduct.getByText('XXL · Yashil', { exact: true }).waitFor();
+    const picture = newProduct.getByRole('img', { name });
+    await picture.scrollIntoViewIfNeeded();
+    await codePage.waitForFunction((alt) => Array.from(document.images).some((image) => image.alt === alt && image.naturalWidth === 1), name);
   });
 });
