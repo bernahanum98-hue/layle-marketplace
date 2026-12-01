@@ -47,7 +47,8 @@ npm run dev
 | GET `/api/v1/orders/<id>` | Xaridor yoki do‘kon egasiga buyurtma va qatorlarini ko‘rsatadi |
 | POST `/api/v1/orders/<id>/cancel` | Xaridorning `pending` buyurtmasini bekor qiladi va qoldiqni qaytaradi |
 | POST `/api/v1/orders/<id>/confirm` | Faol do‘kon egasi `pending` buyurtmasini `confirmed` holatiga o‘tkazadi |
-| POST `/api/v1/orders/<id>/ship` | Faol do‘kon egasi `confirmed` buyurtmasini `shipped` deb belgilaydi |
+| POST `/api/v1/orders/<id>/ship` | Faol do‘kon egasi `confirmed` buyurtmasini jo‘natadi va kuzatuv ma’lumotini kiritishi mumkin |
+| POST `/api/v1/orders/<id>/receive` | Xaridor o‘zining `shipped` buyurtmasini olganini tasdiqlaydi |
 
 POST so‘rovlarida `Origin` Worker sozlamasidagi `APP_ORIGIN` bilan teng bo‘lishi shart. Email endpointlari `application/json` va ko‘pi bilan 2048 bayt qabul qiladi. Email manzilida ASCII ishlatiladi, bo‘sh joylar qirqiladi va registr kichraytiriladi. Unicode manzillar va xalqaro domenlar uchun moslik siyosati keyingi bosqichda belgilanadi.
 
@@ -87,6 +88,8 @@ Worker bitta sotuvchi va ko‘pi bilan 10 ta noyob variantni qabul qiladi. Bozor
 Sotuvchi kabinetida buyurtma tafsilotlarini ochib, tasdiqlash va jo‘natilgan deb belgilash mumkin. Bu amallar buyurtma va qatorlarini `200` bilan qaytaradi, ombor qoldig‘iga tegmaydi. Buyurtma so‘ralgan holatda bo‘lsa, ayni so‘rov qayta yuborilganda ham `200` qaytadi. Joriy holat amaldagi o‘tishga mos kelmasa, `409` qaytadi. Xaridor buyurtma holatini o‘z kabinetida ko‘radi.
 
 Admin bozor sozlamasiga `country`, `reservationMinutes` va `expectedMinutes` yuboradi. Muddat 1 dan 10 080 daqiqagacha yoki muddatsiz band qilish uchun `null`. Yangi buyurtma o‘sha paytdagi muddatni saqlaydi va `pendingExpiresAt` ni Unix soniyalarida qaytaradi. Muddati o‘tgan buyurtmani tasdiqlash rad etiladi. Rejalashtirilgan Worker vazifasi uni `cancellationReason: "expired"` bilan bekor qiladi va qoldiqni qaytaradi. Worker yangilanishidan oldin `0007_order_reservations.sql` migratsiyasi qo‘llanadi.
+
+Jo‘natishda `shipmentCarrier` va `trackingNumber` birga yuborilishi mumkin. Kuzatuv raqami 1–64 ta lotin harfi, raqam, tire yoki pastki chiziqdan iborat bo‘ladi va harf yoki raqam bilan boshlanadi. Sotuvchi kuzatuv ma’lumotini kabinetdan qo‘lda kiritadi. Xaridorning qabul tasdig‘i `delivered` holatini yozadi. `shippedAt` va `deliveredAt` Unix soniyalarida qaytadi. Bu o‘zgarish uchun `0008_order_tracking.sql` migratsiyasi kerak.
 
 Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi. To‘lov, yetkazish, bojxona va soliq keyingi bosqichlarda ulanadi. Staging vitrinasini tekshirish uchun faol bozor, sotuvchi, mahsulot, variant va narx test yozuvlari kerak. Katalogdagi rasm D1 dagi `product_media.object_key` orqali tasdiqlangan mavjud statik rasmga biriktiriladi.
 

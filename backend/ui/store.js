@@ -88,6 +88,7 @@ const statusLabels = {
 const orderActions = {
   buyer: {
     pending: { path: 'cancel', label: 'Buyurtmani bekor qilish', message: 'Buyurtma bekor qilindi.' },
+    shipped: { path: 'receive', label: 'Qabul qilganimni tasdiqlash', message: 'Qabul qilganingiz tasdiqlandi.' },
   },
   seller: {
     pending: { path: 'confirm', label: 'Buyurtmani tasdiqlash', message: 'Buyurtma tasdiqlandi.' },
@@ -301,6 +302,7 @@ function orderCard(summary, view) {
   const card = element('article');
   const state = element('p');
   const deadline = element('p');
+  const tracking = element('p');
   const detail = element('div', undefined, 'order-detail');
   const controls = element('div');
   const path = '/orders/' + encodeURIComponent(summary.id);
@@ -317,6 +319,8 @@ function orderCard(summary, view) {
       const date = new Intl.DateTimeFormat('uz-UZ', { dateStyle: 'short', timeStyle: 'short' });
       deadline.textContent = 'Band qilish muddati ' + date.format(pendingExpiresAt * 1000);
     }
+    tracking.hidden = !order.trackingNumber;
+    if (order.trackingNumber) tracking.textContent = order.shipmentCarrier + ' · Kuzatuv raqami ' + order.trackingNumber;
     return expired;
   }
 
@@ -325,14 +329,32 @@ function orderCard(summary, view) {
     controls.replaceChildren();
     const change = orderActions[view][order.status];
     if (!change || (expired && view === 'seller')) return;
+    const trackingFields = element('fieldset', undefined, 'catalog-fields');
+    const inputs = {};
+    if (change.path === 'ship') {
+      for (const [name, title, max] of [['shipmentCarrier', 'Kargo kompaniyasi', 80], ['trackingNumber', 'Kuzatuv raqami', 64]]) {
+        const label = element('label', title);
+        const input = element('input');
+        input.maxLength = max;
+        label.append(input);
+        trackingFields.append(label);
+        inputs[name] = input;
+      }
+    }
     const button = action(change.label, async () => {
       button.disabled = true;
       expand.disabled = true;
+      trackingFields.disabled = true;
       try {
-        const result = await post(path + '/' + change.path, {});
+        const payload = Object.fromEntries(Object.entries(inputs).map(([name, input]) => [name, input.value]));
+        const result = await post(path + '/' + change.path, payload);
         renderState(result);
         notice(change.message);
       } catch (error) {
+        if (error.code === 'invalid_tracking') {
+          notice('Kargo kompaniyasi va kuzatuv raqamini birga kiriting. Raqamda lotin harflari, raqamlar, tire va pastki chiziq ishlatiladi.');
+          return;
+        }
         if (error.status === 409) {
           const current = await request(path).catch(() => null);
           if (current) {
@@ -345,9 +367,13 @@ function orderCard(summary, view) {
       } finally {
         button.disabled = false;
         expand.disabled = false;
+        trackingFields.disabled = false;
       }
     }, view === 'buyer');
-    controls.append(button);
+    if (trackingFields.children.length) {
+      trackingFields.append(button);
+      controls.append(trackingFields);
+    } else controls.append(button);
   }
 
   const expand = action('Tafsilotlar', async () => {
@@ -368,7 +394,7 @@ function orderCard(summary, view) {
         lines.append(element('li', line.name + ' · ' + line.size + ' · ' + line.color + ' × ' + line.quantity));
       }
       const total = element('p', 'Mahsulotlar jami ' + money(order.subtotalMinor, order.currency, order.minorDigits));
-      detail.replaceChildren(lines, total, controls);
+      detail.replaceChildren(lines, total, tracking, controls);
       renderState(order);
     } catch {
       notice('Buyurtma tafsilotlarini olishda xato yuz berdi.');

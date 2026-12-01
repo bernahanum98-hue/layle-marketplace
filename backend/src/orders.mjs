@@ -85,6 +85,8 @@ const orderFields = `
   orders.id, orders.seller_id AS sellerId, orders.country_code AS country,
   orders.currency_code AS currency, orders.status, orders.created_at AS createdAt,
   orders.pending_expires_at AS pendingExpiresAt, orders.cancellation_reason AS cancellationReason,
+  orders.shipment_carrier AS shipmentCarrier, orders.tracking_number AS trackingNumber,
+  orders.shipped_at AS shippedAt, orders.delivered_at AS deliveredAt,
   (SELECT minor_digits FROM currencies WHERE code = orders.currency_code) AS minorDigits
 `;
 
@@ -263,10 +265,26 @@ const sellerOrderTransitions = {
   ship: ['confirmed', 'shipped'],
 };
 
+async function shipmentDetails(request) {
+  if (!request.body) return [null, null];
+  const { shipmentCarrier = '', trackingNumber = '' } = await readJson(request);
+  if (typeof shipmentCarrier !== 'string' || typeof trackingNumber !== 'string') {
+    throw new HttpError(400, 'invalid_tracking');
+  }
+  const carrier = shipmentCarrier.trim();
+  const number = trackingNumber.trim();
+  if (!carrier && !number) return [null, null];
+  if (!carrier || carrier.length > 80 || /[\x00-\x1f\x7f]/u.test(carrier) ||
+      !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(number)) throw new HttpError(400, 'invalid_tracking');
+  return [carrier, number];
+}
+
 export async function advanceSellerOrder(id, action, request, env) {
   const seller = await requireSeller(request, env);
 
   const [previous, next] = sellerOrderTransitions[action];
+  const shipment = action === 'ship' ? await shipmentDetails(request) : [];
+  const shipmentUpdate = action === 'ship' ? ', shipment_carrier = ?, tracking_number = ?, shipped_at = unixepoch()' : '';
   const db = env.DB;
   const ownedOrder = `
     SELECT orders.id FROM orders
@@ -279,10 +297,10 @@ export async function advanceSellerOrder(id, action, request, env) {
   // with a buyer's pending-order cancellation.
   const [, current, lines] = await db.batch([
     db.prepare(`
-      UPDATE orders SET status = ?
+      UPDATE orders SET status = ?${shipmentUpdate}
       WHERE id IN (${ownedOrder}) AND status = ?
         AND (status <> 'pending' OR pending_expires_at IS NULL OR pending_expires_at > unixepoch())
-    `).bind(next, id, seller.id, previous),
+    `).bind(next, ...shipment, id, seller.id, previous),
     db.prepare(`
       SELECT ${orderFields} FROM orders WHERE orders.id IN (${ownedOrder})
     `).bind(id, seller.id),
@@ -291,5 +309,32 @@ export async function advanceSellerOrder(id, action, request, env) {
   const order = current.results[0];
   if (!order) throw new HttpError(404, 'order_not_found');
   if (order.status !== next) throw new HttpError(409, 'order_status_conflict');
+  const [carrier, number] = shipment;
+  if (carrier && (order.shipmentCarrier !== carrier || order.trackingNumber !== number)) {
+    throw new HttpError(409, 'shipment_already_recorded');
+  }
+  return orderResponse(order, lines.results);
+}
+
+export async function receiveOrder(id, request, env) {
+  const buyer = await authenticatedUser(request, env);
+  if (!buyer.roles.includes('buyer')) throw new HttpError(403, 'buyer_role_required');
+  const db = env.DB;
+  const [, current, lines] = await db.batch([
+    db.prepare(`
+      UPDATE orders SET status = 'delivered', delivered_at = unixepoch()
+      WHERE id = ? AND buyer_id = ? AND status = 'shipped' AND EXISTS (
+        SELECT 1 FROM users JOIN user_roles ON user_roles.user_id = users.id
+        WHERE users.id = orders.buyer_id AND users.status = 'active' AND user_roles.role = 'buyer'
+      )
+    `).bind(id, buyer.id),
+    db.prepare(`
+      SELECT ${orderFields} FROM orders WHERE orders.id = ? AND orders.buyer_id = ?
+    `).bind(id, buyer.id),
+    orderLines(db, id),
+  ]);
+  const order = current.results[0];
+  if (!order) throw new HttpError(404, 'order_not_found');
+  if (order.status !== 'delivered') throw new HttpError(409, 'order_status_conflict');
   return orderResponse(order, lines.results);
 }

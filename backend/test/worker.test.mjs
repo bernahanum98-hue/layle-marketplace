@@ -51,7 +51,7 @@ async function migratedDatabase(runtime) {
   const database = await runtime.getD1Database('DB');
   for (const migration of [
     '0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql', '0004_email_login_code.sql', '0005_stock_version.sql',
-    '0006_catalog_review.sql', '0007_order_reservations.sql',
+    '0006_catalog_review.sql', '0007_order_reservations.sql', '0008_order_tracking.sql',
   ]) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
     await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
@@ -722,13 +722,18 @@ describe('marketplace checkout', () => {
     assert.equal(count, 1);
   });
 
-  test('an active store owner confirms and ships in order without additional stock changes', async () => {
+  test('only the owning seller records tracking and the buyer confirms receipt', async () => {
     const placed = await checkout('seller-fulfillment-test', [fulfillment]);
     assert.equal(placed.status, 201);
     const order = await placed.json();
     const { id } = order;
     const confirm = (session = seller.session) => orderAction(id, 'confirm', session);
-    const ship = () => orderAction(id, 'ship', seller.session);
+    const shipment = { shipmentCarrier: 'Sinov Kargo', trackingNumber: 'PACK-4200' };
+    const ship = (body = shipment) => dispatch(ordersPath + '/' + id + '/ship', {
+      method: 'POST', headers: { Origin: origin, Cookie: seller.session, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const receive = (session = buyer.session) => orderAction(id, 'receive', session);
     const detail = () => dispatch(ordersPath + '/' + id, { headers: { Cookie: buyer.session } });
     const reservedStock = await stock(fulfillment.variantId);
 
@@ -752,6 +757,7 @@ describe('marketplace checkout', () => {
     assert.equal(premature.status, 409);
     assert.deepEqual(await premature.json(), { error: 'order_status_conflict' });
     assert.equal((await (await detail()).json()).status, 'pending');
+    assert.equal((await receive()).status, 409);
 
     const confirmed = await Promise.all([confirm(), confirm()]);
     for (const result of confirmed) {
@@ -759,14 +765,30 @@ describe('marketplace checkout', () => {
       assert.deepEqual(await result.json(), { ...order, status: 'confirmed' });
     }
     assert.equal((await orderAction(id, 'cancel', buyer.session)).status, 409);
+    assert.equal((await ship({ shipmentCarrier: shipment.shipmentCarrier })).status, 400);
+    assert.equal((await ship({ ...shipment, trackingNumber: 'https://fake.example/' })).status, 400);
 
-    const shipped = await Promise.all([ship(), ship()]);
-    for (const result of shipped) {
+    const deliveries = await Promise.all([ship(), ship()]);
+    const shipped = [];
+    for (const result of deliveries) {
       assert.equal(result.status, 200);
-      assert.deepEqual(await result.json(), { ...order, status: 'shipped' });
+      shipped.push(await result.json());
     }
+    assert.ok(shipped[0].shippedAt >= order.createdAt);
+    assert.deepEqual(shipped[0], { ...order, ...shipment, status: 'shipped', shippedAt: shipped[0].shippedAt });
+    assert.deepEqual(shipped[0], shipped[1]);
+    assert.equal((await ship({ ...shipment, trackingNumber: 'REPLACEMENT' })).status, 409);
     assert.equal((await confirm()).status, 409);
-    assert.deepEqual(await (await detail()).json(), { ...order, status: 'shipped' });
+    assert.deepEqual(await (await detail()).json(), shipped[0]);
+    assert.equal((await receive('')).status, 401);
+    assert.equal((await receive(otherBuyer.session)).status, 404);
+    assert.equal((await receive(seller.session)).status, 404);
+    const receipts = await Promise.all([receive(), receive()]);
+    for (const result of receipts) assert.equal(result.status, 200);
+    const received = await receipts[0].json();
+    assert.ok(received.deliveredAt >= shipped[0].shippedAt);
+    assert.deepEqual(received, { ...shipped[0], status: 'delivered', deliveredAt: received.deliveredAt });
+    assert.deepEqual(await receipts[1].json(), received);
     assert.equal(await stock(fulfillment.variantId), reservedStock);
   });
 
@@ -1123,6 +1145,8 @@ describe('marketplace checkout', () => {
     assert.equal(await sellerOrder.getByRole('button', { name: 'Jo‘natilgan deb belgilash' }).count(), 0);
     await sellerOrder.getByRole('button', { name: 'Buyurtmani tasdiqlash' }).click();
     await sellerOrder.getByText('Tasdiqlangan', { exact: true }).waitFor();
+    await sellerOrder.getByLabel('Kargo kompaniyasi').fill('Sinov Kargo');
+    await sellerOrder.getByLabel('Kuzatuv raqami').fill('WEB-100');
     await sellerOrder.getByRole('button', { name: 'Jo‘natilgan deb belgilash' }).click();
     await sellerOrder.getByText('Jo‘natilgan', { exact: true }).waitFor();
 
@@ -1130,7 +1154,10 @@ describe('marketplace checkout', () => {
     await buyerOrder.getByText('Jo‘natilgan', { exact: true }).waitFor();
     await buyerOrder.getByRole('button', { name: 'Tafsilotlar' }).click();
     await buyerOrder.getByText('Mahsulotlar jami', { exact: false }).waitFor();
+    await buyerOrder.getByText('Sinov Kargo · Kuzatuv raqami WEB-100', { exact: true }).waitFor();
     assert.equal(await buyerOrder.getByRole('button', { name: 'Buyurtmani bekor qilish' }).count(), 0);
+    await buyerOrder.getByRole('button', { name: 'Qabul qilganimni tasdiqlash' }).click();
+    await buyerOrder.getByText('Yetkazilgan', { exact: true }).waitFor();
 
     const catalogArea = sellerPage.locator('#seller-catalog');
     const name = 'Browser katalog kurtkasi';
