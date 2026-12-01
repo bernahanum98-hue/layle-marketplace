@@ -84,6 +84,7 @@ function validateCheckout(payload) {
 const orderFields = `
   orders.id, orders.seller_id AS sellerId, orders.country_code AS country,
   orders.currency_code AS currency, orders.status, orders.created_at AS createdAt,
+  orders.pending_expires_at AS pendingExpiresAt, orders.cancellation_reason AS cancellationReason,
   (SELECT minor_digits FROM currencies WHERE code = orders.currency_code) AS minorDigits
 `;
 
@@ -117,8 +118,9 @@ export async function createOrder(request, env) {
   // writes after a duplicate-key checkout no-ops.
   const [inserted, , , saved] = await db.batch([
     db.prepare(`
-      INSERT INTO orders (id, buyer_id, seller_id, country_code, currency_code, idempotency_key, request_hash)
-      SELECT ?, ?, ?, ?, ?, ?, ?
+      INSERT INTO orders (id, buyer_id, seller_id, country_code, currency_code, idempotency_key, request_hash, pending_expires_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?,
+        (SELECT unixepoch() + reservation_minutes * 60 FROM markets WHERE country_code = ?)
       WHERE (
         SELECT count(*)
         FROM json_each(?) AS item
@@ -136,7 +138,7 @@ export async function createOrder(request, env) {
         WHERE users.id = ? AND users.status = 'active' AND user_roles.role = 'buyer'
       )
       ON CONFLICT (buyer_id, idempotency_key) DO NOTHING
-    `).bind(orderId, buyer.id, sellerId, country, currency, key, requestHash,
+    `).bind(orderId, buyer.id, sellerId, country, currency, key, requestHash, country,
       requested, country, currency, sellerId, lines.length, buyer.id),
     db.prepare(`
       INSERT INTO order_lines (
@@ -219,6 +221,19 @@ export async function listOrders(request, env) {
   });
 }
 
+export function restoreOrderStock(db, orderSelection, ...params) {
+  return db.prepare(`
+    WITH returned AS (
+      SELECT variant_id, sum(quantity) AS quantity
+      FROM order_lines WHERE order_id IN (${orderSelection}) GROUP BY variant_id
+    )
+    UPDATE product_variants
+    SET stock = stock + (SELECT quantity FROM returned WHERE variant_id = product_variants.id),
+      stock_version = stock_version + 1
+    WHERE id IN (SELECT variant_id FROM returned)
+  `).bind(...params);
+}
+
 export async function cancelOrder(id, request, env) {
   const buyer = await authenticatedUser(request, env);
   if (!buyer.roles.includes('buyer')) throw new HttpError(403, 'buyer_role_required');
@@ -226,15 +241,11 @@ export async function cancelOrder(id, request, env) {
   const pendingOrder = "SELECT id FROM orders WHERE id = ? AND buyer_id = ? AND status = 'pending'";
   // Restore stock only while the order is pending, then close it in the same batch.
   const [, , current, lines] = await db.batch([
+    restoreOrderStock(db, pendingOrder, id, buyer.id),
     db.prepare(`
-      UPDATE product_variants
-      SET stock = stock + (
-        SELECT quantity FROM order_lines WHERE order_id = ? AND variant_id = product_variants.id
-      ), stock_version = stock_version + 1
-      WHERE id IN (SELECT variant_id FROM order_lines WHERE order_id IN (${pendingOrder}))
-    `).bind(id, id, buyer.id),
-    db.prepare(`
-      UPDATE orders SET status = 'cancelled' WHERE id IN (${pendingOrder})
+      UPDATE orders SET status = 'cancelled',
+        cancellation_reason = CASE WHEN pending_expires_at <= unixepoch() THEN 'expired' ELSE 'buyer' END
+      WHERE id IN (${pendingOrder})
     `).bind(id, buyer.id),
     db.prepare(`
       SELECT ${orderFields} FROM orders WHERE orders.id = ? AND orders.buyer_id = ?
@@ -270,6 +281,7 @@ export async function advanceSellerOrder(id, action, request, env) {
     db.prepare(`
       UPDATE orders SET status = ?
       WHERE id IN (${ownedOrder}) AND status = ?
+        AND (status <> 'pending' OR pending_expires_at IS NULL OR pending_expires_at > unixepoch())
     `).bind(next, id, seller.id, previous),
     db.prepare(`
       SELECT ${orderFields} FROM orders WHERE orders.id IN (${ownedOrder})

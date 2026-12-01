@@ -21,6 +21,7 @@ GitHub’da `Security → Report a vulnerability` mavjud bo‘lsa, shu yopiq kan
 - Katalog amallarida D1 faol sotuvchi o‘z do‘konidagi mahsulot va variantlarni boshqarayotganini tekshiradi. Sotuvchi tahriri, checkout va bekor qilish qoldiq versiyasini yangilaydi. Eskirgan versiya bilan yuborilgan qoldiq yozuvi rad etiladi. Buyurtma qatorlaridagi nom, variant va narx buyurtma berilgan paytdagi qiymatlarni saqlaydi.
 - Mahsulot navbatga yuborilganda nom, variantlar va rasm o‘zgarishlari bloklanadi. Admin qarori uchun 10 daqiqadan yangi sessiya kerak. D1 navbat versiyasi, faol admin roli va mahsulot holatini yozish vaqtida tekshiradi. Qaror, sabab, vaqt va admin identifikatori auditga yoziladi.
 - Rasm yuklashda 2 MiB, 4096 × 4096 piksel va JPEG/PNG format chegaralari Worker’da tekshiriladi. Worker javobida aniqlangan MIME turi va `nosniff` ishlatiladi. Bog‘lanmagan va almashtirilgan yuklamalar R2 dan rejalashtirilgan vazifa orqali o‘chiriladi.
+- Band qilish muddati checkout vaqtida buyurtmaga yoziladi. Tasdiqlash amali server vaqtini tekshiradi. Rejalashtirilgan bekor qilish qoldiq va buyurtma holatini bitta D1 tranzaksiyasida yangilaydi. Faqat tasdiqlanmagan va muddati o‘tgan buyurtmalar tanlanadi.
 - Worker vitrinasida katalog va buyurtma qiymatlari DOM matni sifatida yoziladi. CSP faqat shu origindagi tashqi JavaScript, CSS va rasmlarga ruxsat beradi. Brauzerning `sessionStorage` xotirasida savat va qayta urinish kaliti saqlanadi. Sessiya tokeni `HttpOnly` cookie orqali yuritiladi.
 
 ## Maxfiy qiymatlar va muhitlar

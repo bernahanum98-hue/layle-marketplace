@@ -3,7 +3,7 @@ import { HttpError, json, readJson } from './http.mjs';
 import { idFormat, matches, pricedProduct } from './marketplace.mjs';
 import { checkedText } from './seller-catalog.mjs';
 
-const recentLogin = { maxSessionAge: 10 * 60 };
+export const recentAdminSession = { maxSessionAge: 10 * 60 };
 const reviewFields = `products.id, products.name, sellers.display_name AS sellerName,
   products.moderation_version AS moderationVersion, products.photo_key IS NOT NULL AS hasPhoto`;
 const pending = "products.status = 'draft' AND products.moderation_state = 'pending' AND sellers.status = 'active'";
@@ -53,7 +53,7 @@ async function pendingDetails(productId, request, env) {
 }
 
 async function reviewProduct(productId, request, env) {
-  const { id: adminId } = await requireAdmin(request, env, recentLogin);
+  const { id: adminId } = await requireAdmin(request, env, recentAdminSession);
   const { decision, moderationVersion, reason: rawReason } = await readJson(request);
   if (!['approved', 'rejected'].includes(decision) || !Number.isSafeInteger(moderationVersion) || moderationVersion < 1) {
     throw new HttpError(400, 'invalid_review');

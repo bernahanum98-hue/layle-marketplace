@@ -1,4 +1,5 @@
 import { loadModeration } from './admin-catalog.js';
+import { loadReservations } from './admin-reservations.js';
 import { sellerCatalog } from './seller-catalog.js';
 
 const $ = (id) => document.getElementById(id);
@@ -298,29 +299,44 @@ async function openShop(user) {
 
 function orderCard(summary, view) {
   const card = element('article');
-  const state = element('p', statusLabels[summary.status] ?? summary.status);
+  const state = element('p');
+  const deadline = element('p');
   const detail = element('div', undefined, 'order-detail');
   const controls = element('div');
   const path = '/orders/' + encodeURIComponent(summary.id);
   detail.hidden = true;
 
-  function renderState(status) {
-    state.textContent = statusLabels[status] ?? status;
+  function showStatus(order) {
+    const { status, pendingExpiresAt, cancellationReason } = order;
+    const pendingDeadline = status === 'pending' && pendingExpiresAt;
+    const expired = Boolean(pendingDeadline && pendingExpiresAt * 1000 <= Date.now());
+    state.textContent = cancellationReason === 'expired' ? 'Muddati tugab bekor qilingan' :
+      expired ? 'Muddati tugagan' : (statusLabels[status] ?? status);
+    deadline.hidden = !pendingDeadline;
+    if (pendingDeadline) {
+      const date = new Intl.DateTimeFormat('uz-UZ', { dateStyle: 'short', timeStyle: 'short' });
+      deadline.textContent = 'Band qilish muddati ' + date.format(pendingExpiresAt * 1000);
+    }
+    return expired;
+  }
+
+  function renderState(order) {
+    const expired = showStatus(order);
     controls.replaceChildren();
-    const change = orderActions[view][status];
-    if (!change) return;
+    const change = orderActions[view][order.status];
+    if (!change || (expired && view === 'seller')) return;
     const button = action(change.label, async () => {
       button.disabled = true;
       expand.disabled = true;
       try {
         const result = await post(path + '/' + change.path, {});
-        renderState(result.status);
+        renderState(result);
         notice(change.message);
       } catch (error) {
         if (error.status === 409) {
           const current = await request(path).catch(() => null);
           if (current) {
-            renderState(current.status);
+            renderState(current);
             notice('Buyurtma holati o‘zgargan. Joriy holat ko‘rsatildi.');
             return;
           }
@@ -353,7 +369,7 @@ function orderCard(summary, view) {
       }
       const total = element('p', 'Mahsulotlar jami ' + money(order.subtotalMinor, order.currency, order.minorDigits));
       detail.replaceChildren(lines, total, controls);
-      renderState(order.status);
+      renderState(order);
     } catch {
       notice('Buyurtma tafsilotlarini olishda xato yuz berdi.');
     } finally {
@@ -361,7 +377,8 @@ function orderCard(summary, view) {
     }
   }, true);
   expand.setAttribute('aria-expanded', 'false');
-  card.append(element('h3', '#' + summary.id.slice(0, 8)), state, expand, detail);
+  showStatus(summary);
+  card.append(element('h3', '#' + summary.id.slice(0, 8)), state, deadline, expand, detail);
   return card;
 }
 
@@ -445,7 +462,8 @@ async function openAccount(user) {
   }
   if (user.roles.includes('admin')) {
     $('admin-catalog').hidden = false;
-    pending.push(loadModeration({ request, post, element, action }));
+    $('admin-reservations').hidden = false;
+    pending.push(loadModeration({ request, post, element, action }), loadReservations({ request, post, element }));
   }
   await Promise.all(pending);
 }
