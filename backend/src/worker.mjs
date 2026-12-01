@@ -1,7 +1,9 @@
 import { authPage } from './auth-page.mjs';
 import { currentUser, pruneAuth, requestLink, signOut, verifyCode, verifyLink } from './auth.mjs';
 import { HttpError, json } from './http.mjs';
-import { activeMarkets, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers } from './orders.mjs';
+import {
+  activeMarkets, advanceSellerOrder, cancelOrder, catalog, createOrder, listOrders, orderDetail, ownedSellers,
+} from './orders.mjs';
 import { storePage } from './store-page.mjs';
 
 const routes = new Map([
@@ -23,10 +25,12 @@ const routes = new Map([
 ]);
 
 function orderRoute(path) {
-  const match = path.match(/^\/api\/v1\/orders\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(\/cancel)?$/);
+  const match = path.match(/^\/api\/v1\/orders\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})(?:\/(cancel|confirm|ship))?$/);
   if (!match) return undefined;
-  const [, id, cancel] = match;
-  return cancel ? { POST: cancelOrder.bind(null, id) } : { GET: orderDetail.bind(null, id) };
+  const [, id, action] = match;
+  if (!action) return { GET: orderDetail.bind(null, id) };
+  if (action === 'cancel') return { POST: cancelOrder.bind(null, id) };
+  return { POST: advanceSellerOrder.bind(null, id, action) };
 }
 
 export default {

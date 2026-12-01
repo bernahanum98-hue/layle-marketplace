@@ -35,7 +35,8 @@ Git tarixida keng tarqalgan kalit formatlari va maxfiy fayl nomlari bo‘yicha b
 - Mahsulot moderatsiyasi, variant bo‘yicha narx va qoldiq, tasvirlarni tekshirish va R2 orqali berish.
 - Checkout API faol variant, narx, valyuta va qoldiqni D1 dan tekshiradi. Buyurtma va qoldiq bitta tranzaksiyada yoziladi. Takroriy so‘rovlar idempotency kaliti va so‘rov xeshi orqali aniqlanadi. Xaridor kutayotgan buyurtmasini bekor qilganda qoldiq bir marta qaytadi. Xaridor va do‘kon egasi o‘z buyurtmalarini API orqali ko‘radi.
 - Worker’dagi `/shop` vitrinasi faol bozor va variantlarni API’dan yuklaydi. `/account` sahifasida xaridor va sotuvchi o‘z buyurtmalarini ko‘radi. Buyurtma javobi uzilsa, vitrina o‘sha xarid kaliti bilan qayta tekshiradi.
-- Keyingi ishlar — admin moderatsiyasi, buyurtmani tasdiqlash, jo‘natish va kutayotgan buyurtmalarni muddat bo‘yicha boshqarish.
+- Sotuvchi kabinetida faol do‘kon egasi kutayotgan buyurtmani tasdiqlaydi va keyin jo‘natilgan deb belgilaydi. Xaridor joriy holatni o‘z kabinetida ko‘radi.
+- Keyingi ishlar — admin moderatsiyasi, kutayotgan buyurtmalarni muddat bo‘yicha boshqarish va kargo integratsiyasi.
 - Tarixiy savdo bazasi ishlatilgan bo‘lsa, alohida zaxira va yangi sxemaga moslashtirish sinovi kerak. Bozor, sotuvchi, SKU va valyuta qo‘lda solishtiriladi. Narx, zaxira miqdori va mijoz ma’lumotlarining kelib chiqishi tekshiriladi.
 
 ## 4-bosqich. Xalqaro savdo, to‘lov va huquqlar

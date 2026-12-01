@@ -17,6 +17,7 @@ GitHub’da `Security → Report a vulnerability` mavjud bo‘lsa, shu yopiq kan
 - Domensiz Resend sinovi faqat Resend hisobi emailiga yuboriladi. Worker API kalitini `https://api.resend.com/emails` ga yuboradi va boshqa URL’ga yo‘naltirishlarni rad etadi. Kalit va test qutisi Worker sirlari sifatida kiritiladi.
 - D1 so‘rovlari parametr bilan bajariladi. DB, email adapteri yoki so‘rov sarlavhalaridagi maxfiy tafsilotlar xato javoblari va loglarga kiritilmaydi. R2 fayllari uchun ommaviy endpoint ochilmagan.
 - Buyurtmani faqat xaridor roli yaratadi va bekor qiladi. Buyurtmani xaridor yoki faol do‘konning sotuvchi roliga ega egasi o‘qiydi. Checkout narxni serverdagi qiymat bilan solishtiradi va qoldiqni D1 tranzaksiyasida ayiradi. Bekor qilishda `pending` holati bir marta o‘zgaradi va qoldiq ayni tranzaksiyada qaytariladi.
+- Sotuvchining tasdiqlash va jo‘natish amallarida D1 faol hisob, sotuvchi roli, faol do‘kon egaligi hamda buyurtmaning joriy holatini yozish vaqtida tekshiradi. Tasdiqlash va bekor qilish bir vaqtda so‘ralsa, faqat bittasi bajariladi.
 - Worker vitrinasida katalog va buyurtma qiymatlari DOM matni sifatida yoziladi. CSP faqat shu origindagi tashqi JavaScript, CSS va rasmlarga ruxsat beradi. Brauzerning `sessionStorage` xotirasida savat va qayta urinish kaliti saqlanadi. Sessiya tokeni `HttpOnly` cookie orqali yuritiladi.
 
 ## Maxfiy qiymatlar va muhitlar
