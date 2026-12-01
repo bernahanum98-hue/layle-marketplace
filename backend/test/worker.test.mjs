@@ -17,7 +17,7 @@ const inbox = [];
 const sourceDir = fileURLToPath(new URL('../src/', import.meta.url));
 const workerOptions = {
   modulesRoot: sourceDir,
-  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'orders.mjs', 'store-page.mjs']
+  modules: ['worker.mjs', 'auth-page.mjs', 'auth.mjs', 'http.mjs', 'marketplace.mjs', 'orders.mjs', 'seller-catalog.mjs', 'store-page.mjs']
     .map((file) => ({ type: 'ESModule', path: sourceDir + file })),
   compatibilityDate: '2026-07-30',
 };
@@ -46,7 +46,9 @@ const mf = new Miniflare(convertV4MiniflareOptions({
 let db;
 async function migratedDatabase(runtime) {
   const database = await runtime.getD1Database('DB');
-  for (const migration of ['0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql', '0004_email_login_code.sql']) {
+  for (const migration of [
+    '0001_auth.sql', '0002_marketplace.sql', '0003_order_listing.sql', '0004_email_login_code.sql', '0005_stock_version.sql',
+  ]) {
     const sql = await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8');
     await database.batch(sql.split(';').map((statement) => statement.trim()).filter(Boolean).map((statement) => database.prepare(statement)));
   }
@@ -297,14 +299,14 @@ test('marketplace foreign keys bind variants and orders to their seller and medi
     db.prepare("INSERT INTO market_locales VALUES ('TR', 'tr-TR')"),
     db.prepare("INSERT INTO sellers (id, owner_id, display_name) VALUES ('s1', 'u', 'One'), ('s2', 'u', 'Two')"),
     db.prepare("INSERT INTO products (id, seller_id, name) VALUES ('p1', 's1', 'Jeans')"),
-    db.prepare("INSERT INTO product_variants VALUES ('v1', 'p1', 's1', 'SKU', '32/32', 'Blue', 3)"),
+    db.prepare("INSERT INTO product_variants (id, product_id, seller_id, sku, size, color, stock) VALUES ('v1', 'p1', 's1', 'SKU', '32/32', 'Blue', 3)"),
     db.prepare("INSERT INTO variant_prices VALUES ('v1', 'TRY', 4970)"),
     db.prepare("INSERT INTO product_media VALUES ('p1', 'p1/image.webp', 0)"),
     db.prepare("INSERT INTO orders (id, buyer_id, seller_id, country_code, currency_code, idempotency_key, request_hash) VALUES ('o1', 'u', 's1', 'TR', 'TRY', 'a', 'hash-a'), ('o2', 'u', 's2', 'TR', 'TRY', 'b', 'hash-b')"),
     db.prepare("INSERT INTO order_lines VALUES ('o1', 's1', 'v1', 'SKU', 'Jeans', '32/32', 'Blue', 4970, 1)"),
   ]);
   assert.equal(await db.prepare("SELECT enabled FROM markets WHERE country_code = 'TR'").first('enabled'), 0);
-  await assert.rejects(db.prepare("INSERT INTO product_variants VALUES ('v2', 'p1', 's2', 'SKU2', '30/32', 'Blue', 0)").run(), /FOREIGN KEY/);
+  await assert.rejects(db.prepare("INSERT INTO product_variants (id, product_id, seller_id, sku, size, color, stock) VALUES ('v2', 'p1', 's2', 'SKU2', '30/32', 'Blue', 0)").run(), /FOREIGN KEY/);
   await assert.rejects(db.prepare("UPDATE product_variants SET stock = -1 WHERE id = 'v1'").run(), /CHECK constraint/);
   await assert.rejects(db.prepare("INSERT INTO order_lines VALUES ('o2', 's2', 'v1', 'SKU', 'Jeans', '32/32', 'Blue', 4970, 1)").run(), /FOREIGN KEY/);
   await assert.rejects(db.prepare("UPDATE orders SET idempotency_key = 'a' WHERE id = 'o2'").run(), /UNIQUE constraint/);
@@ -534,7 +536,7 @@ describe('marketplace checkout', () => {
           ('checkout-p5', 'checkout-seller', 'Draft', 'draft')
       `),
       db.prepare(`
-        INSERT INTO product_variants VALUES
+        INSERT INTO product_variants (id, product_id, seller_id, sku, size, color, stock) VALUES
           ('checkout-trouser', 'checkout-p', 'checkout-seller', 'T1', '32/32', 'Blue', 4),
           ('checkout-belt', 'checkout-p2', 'checkout-seller', 'B1', 'M', 'Black', 2),
           ('checkout-cancel', 'checkout-p2', 'checkout-seller', 'B3', 'XL', 'Black', 2),
@@ -572,6 +574,15 @@ describe('marketplace checkout', () => {
   function orderAction(id, action, session, source = origin) {
     return dispatch(ordersPath + '/' + id + '/' + action, {
       method: 'POST', headers: { Origin: source, Cookie: session },
+    });
+  }
+
+  function sellerRequest(path, payload, session = seller.session, source = origin) {
+    const headers = { Cookie: session, Origin: source };
+    return dispatch('/api/v1/sellers/' + path, payload === undefined ? { headers } : {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
     });
   }
 
@@ -768,6 +779,96 @@ describe('marketplace checkout', () => {
     assert.equal(await stock(fulfillment.variantId), winner === 'confirmed' ? available - 1 : available);
   });
 
+  test('sellers publish and archive their own priced products across configured currencies', async () => {
+    const products = 'checkout-seller/products';
+    const draft = { id: crypto.randomUUID(), name: 'Yangi kurtka' };
+    const product = products + '/' + draft.id;
+    const variant = { id: crypto.randomUUID(), sku: 'J-NEW', size: '42', color: 'Ko‘k' };
+    const pricePath = 'checkout-seller/variants/' + variant.id + '/price';
+    assert.equal((await sellerRequest(products, draft, '')).status, 401);
+    assert.equal((await sellerRequest(products, draft, buyer.session)).status, 403);
+    assert.equal((await sellerRequest(products, draft, seller.session, 'https://other.example.test')).status, 403);
+    assert.equal((await sellerRequest('checkout-other/products', draft)).status, 404);
+    assert.equal((await sellerRequest('checkout-disabled/products', draft)).status, 404);
+    assert.equal((await sellerRequest(products, { ...draft, name: '  ' })).status, 400);
+
+    const created = await sellerRequest(products, draft);
+    assert.equal(created.status, 201);
+    assert.deepEqual(await created.json(), { ...draft, status: 'draft' });
+    assert.equal((await sellerRequest(products, draft)).status, 200);
+    const listing = await (await sellerRequest(products)).json();
+    assert.equal(listing.products.filter(({ id }) => id === draft.id).length, 1);
+    assert.equal((await sellerRequest(products + '?after=bad/cursor')).status, 400);
+    const publish = { name: 'Yangi kurtka', status: 'active', expectedName: draft.name, expectedStatus: 'draft' };
+    const missingPrice = await sellerRequest(product, publish);
+    assert.equal(missingPrice.status, 409);
+    assert.deepEqual(await missingPrice.json(), { error: 'product_needs_price' });
+
+    assert.equal((await sellerRequest(product + '/variants', variant)).status, 201);
+    assert.equal((await sellerRequest(product + '/variants', variant)).status, 200);
+    assert.equal((await sellerRequest(product + '/variants', { ...variant, id: crypto.randomUUID(), size: '43' })).status, 409);
+    assert.equal((await sellerRequest(product + '/variants', { ...variant, id: crypto.randomUUID(), sku: 'J-OTHER' })).status, 409);
+    assert.equal((await sellerRequest('checkout-seller/variants/checkout-other-sku/price', {
+      currency: 'UZS', amountMinor: 10, expectedAmountMinor: null,
+    })).status, 404);
+    const uzs = { currency: 'UZS', amountMinor: 19550, expectedAmountMinor: null };
+    assert.equal((await sellerRequest(pricePath, { ...uzs, currency: 'ZZZ' })).status, 400);
+    assert.equal((await sellerRequest(pricePath, { ...uzs, amountMinor: 1.25 })).status, 400);
+    assert.equal((await sellerRequest(pricePath, uzs)).status, 200);
+    const stalePrice = await sellerRequest(pricePath, { ...uzs, amountMinor: 20550 });
+    assert.deepEqual(await stalePrice.json(), { error: 'price_changed' });
+    assert.equal(stalePrice.status, 409);
+    assert.equal((await sellerRequest(pricePath, { ...uzs, amountMinor: 20550, expectedAmountMinor: 19550 })).status, 200);
+    assert.equal((await sellerRequest(pricePath, { currency: 'TRY', amountMinor: 750, expectedAmountMinor: null })).status, 200);
+
+    const storefrontItem = async () => (await (await dispatch(catalogPath + '?country=UZ')).json())
+      .variants.find(({ variantId }) => variantId === variant.id);
+    assert.equal(await storefrontItem(), undefined);
+    assert.equal((await sellerRequest(product, publish)).status, 200);
+    assert.equal((await sellerRequest(product, publish)).status, 200);
+    assert.equal((await storefrontItem()).unitPriceMinor, 20550);
+    const details = await (await sellerRequest(product)).json();
+    assert.deepEqual(details.variants, [{
+      ...variant, stock: 0, stockVersion: 0, prices: [
+        { currency: 'TRY', amountMinor: 750 }, { currency: 'UZS', amountMinor: 20550 },
+      ],
+    }]);
+    assert.equal((await sellerRequest(product, {
+      name: 'Kurtka', status: 'archived', expectedName: draft.name, expectedStatus: 'active',
+    })).status, 200);
+    assert.equal(await storefrontItem(), undefined);
+    assert.equal((await sellerRequest(product, publish)).status, 409);
+  });
+
+  test('stock edits reject stale versions even after checkout returns stock to the same quantity', async () => {
+    const products = 'checkout-seller/products/checkout-p2';
+    const path = 'checkout-seller/variants/checkout-cancel/stock';
+    async function inventory() {
+      const { variants } = await (await sellerRequest(products)).json();
+      return variants.find(({ id }) => id === 'checkout-cancel');
+    }
+    const original = await inventory();
+    const patch = { stock: original.stock + 1, expectedVersion: original.stockVersion };
+    assert.equal((await sellerRequest(path, { ...patch, stock: -1 })).status, 400);
+    const edits = await Promise.all([sellerRequest(path, patch), sellerRequest(path, patch)]);
+    assert.deepEqual(edits.map(({ status }) => status).sort(), [200, 409]);
+    const placed = await checkout('stale-stock-version-test', [{ ...belt, variantId: original.id }]);
+    assert.equal(placed.status, 201);
+    const { id } = await placed.json();
+    const reserved = await inventory();
+    assert.equal(reserved.stock, original.stock);
+    assert.equal(reserved.stockVersion, original.stockVersion + 2);
+    const retry = await sellerRequest(path, patch);
+    assert.equal(retry.status, 409);
+    assert.deepEqual(await retry.json(), { error: 'stock_changed' });
+    assert.equal((await inventory()).stock, original.stock);
+    assert.equal((await orderAction(id, 'cancel', buyer.session)).status, 200);
+    const restored = await inventory();
+    assert.equal(restored.stock, patch.stock);
+    assert.equal(restored.stockVersion, original.stockVersion + 3);
+    assert.equal((await sellerRequest(path, { stock: original.stock, expectedVersion: restored.stockVersion })).status, 200);
+  });
+
   test('browser connects email sign-in, checkout and buyer/seller order actions', {
     skip: !process.env.CHROMIUM_EXECUTABLE,
   }, async (t) => {
@@ -867,7 +968,7 @@ describe('marketplace checkout', () => {
     }]);
     await sellerPage.goto(origin + '/account');
     const sellerArea = sellerPage.locator('#seller-orders');
-    await sellerArea.getByRole('option', { name: 'Checkout Seller' }).waitFor({ state: 'attached' });
+    await sellerPage.locator('#seller').getByRole('option', { name: 'Checkout Seller' }).waitFor({ state: 'attached' });
     await sellerArea.getByRole('article').filter({ hasText: 'Bekor qilingan' }).first().getByRole('button', { name: 'Tafsilotlar' }).click();
     await sellerArea.getByText('Mahsulotlar jami', { exact: false }).waitFor();
     assert.equal(await sellerArea.getByRole('button', { name: 'Buyurtmani bekor qilish' }).count(), 0);
@@ -887,5 +988,29 @@ describe('marketplace checkout', () => {
     await buyerOrder.getByRole('button', { name: 'Tafsilotlar' }).click();
     await buyerOrder.getByText('Mahsulotlar jami', { exact: false }).waitFor();
     assert.equal(await buyerOrder.getByRole('button', { name: 'Buyurtmani bekor qilish' }).count(), 0);
+
+    const catalogArea = sellerPage.locator('#seller-catalog');
+    const name = 'Browser katalog kurtkasi';
+    await catalogArea.getByLabel('Yangi mahsulot nomi').fill(name);
+    await catalogArea.getByRole('button', { name: 'Mahsulot qo‘shish' }).click();
+    const editable = catalogArea.locator('details').filter({ hasText: name });
+    await editable.getByLabel('SKU').fill('BROWSER-COAT-1');
+    await editable.getByLabel('Razmer').fill('XXL');
+    await editable.getByLabel('Rang').fill('Yashil');
+    await editable.getByRole('button', { name: 'Variant qo‘shish' }).click();
+    await editable.getByLabel('Narx valyutasi').selectOption('UZS');
+    await editable.getByLabel('Narx', { exact: true }).fill('199,50');
+    await editable.getByRole('button', { name: 'Narxni saqlash' }).click();
+    await editable.getByText('Narx saqlandi.').waitFor();
+    await editable.getByLabel('Sotuvga mavjud qoldiq').fill('3');
+    await editable.getByRole('button', { name: 'Qoldiqni saqlash' }).click();
+    await editable.getByText('Qoldiq saqlandi.').waitFor();
+    await editable.getByLabel('Mahsulot holati').selectOption('active');
+    await editable.getByRole('button', { name: 'Mahsulotni saqlash' }).click();
+    await editable.getByText(name + ' · Sotuvda', { exact: true }).waitFor();
+    await codePage.goto(origin + '/shop');
+    const newProduct = codePage.getByRole('article').filter({ hasText: name });
+    await newProduct.getByRole('button', { name: 'Savatchaga qo‘shish' }).waitFor();
+    await newProduct.getByText('XXL · Yashil', { exact: true }).waitFor();
   });
 });

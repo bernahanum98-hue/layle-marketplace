@@ -1,17 +1,11 @@
 import { authenticatedUser, sha256 } from './auth.mjs';
 import { HttpError, json, readJson } from './http.mjs';
+import { currencyFormat, idFormat, matches, maxPrice, requireSeller } from './marketplace.mjs';
 
 const countryFormat = /^[A-Z]{2}$/;
-const currencyFormat = /^[A-Z]{3}$/;
-const idFormat = /^[A-Za-z0-9_-]{1,64}$/;
 const keyFormat = /^[A-Za-z0-9_-]{16,64}$/;
 const cursorFormat = /^(\d{1,12})\.([a-f0-9-]{36})$/;
-const maxPrice = 1_000_000_000_000;
 const pageSize = 50;
-
-function matches(format, value) {
-  return typeof value === 'string' && format.test(value);
-}
 
 export async function activeMarkets(_request, env) {
   const { results } = await env.DB.prepare(`
@@ -24,8 +18,7 @@ export async function activeMarkets(_request, env) {
 }
 
 export async function ownedSellers(request, env) {
-  const user = await authenticatedUser(request, env);
-  if (!user.roles.includes('seller')) throw new HttpError(403, 'order_role_required');
+  const user = await requireSeller(request, env);
   const { results } = await env.DB.prepare(`
     SELECT id, display_name AS name FROM sellers WHERE owner_id = ? AND status = 'active' ORDER BY display_name, id
   `).bind(user.id).all();
@@ -162,7 +155,7 @@ export async function createOrder(request, env) {
       UPDATE product_variants
       SET stock = stock - (
         SELECT quantity FROM order_lines WHERE order_id = ? AND variant_id = product_variants.id
-      )
+      ), stock_version = stock_version + 1
       WHERE id IN (SELECT variant_id FROM order_lines WHERE order_id = ?)
     `).bind(orderId, orderId),
     db.prepare(`
@@ -236,7 +229,7 @@ export async function cancelOrder(id, request, env) {
       UPDATE product_variants
       SET stock = stock + (
         SELECT quantity FROM order_lines WHERE order_id = ? AND variant_id = product_variants.id
-      )
+      ), stock_version = stock_version + 1
       WHERE id IN (SELECT variant_id FROM order_lines WHERE order_id IN (${pendingOrder}))
     `).bind(id, id, buyer.id),
     db.prepare(`
@@ -259,8 +252,7 @@ const sellerOrderTransitions = {
 };
 
 export async function advanceSellerOrder(id, action, request, env) {
-  const seller = await authenticatedUser(request, env);
-  if (!seller.roles.includes('seller')) throw new HttpError(403, 'order_role_required');
+  const seller = await requireSeller(request, env);
 
   const [previous, next] = sellerOrderTransitions[action];
   const db = env.DB;

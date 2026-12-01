@@ -31,12 +31,19 @@ const account = `
     <div id="buyer-list" class="orders"></div>
     <button id="more-buyer-orders" class="secondary" hidden>Ko‘proq buyurtma</button>
   </section>
-  <section id="seller-orders" hidden>
-    <h2>Sotuvchi buyurtmalari</h2>
+  <section id="seller-tools" hidden>
+    <h2>Sotuvchi kabineti</h2>
     <label for="seller">Do‘kon</label>
     <select id="seller"></select>
-    <div id="seller-list" class="orders"></div>
-    <button id="more-seller-orders" class="secondary" hidden>Ko‘proq buyurtma</button>
+    <section id="seller-catalog">
+      <h3>Mahsulotlar</h3>
+      <div id="seller-products"></div>
+    </section>
+    <section id="seller-orders">
+      <h3>Sotuvchi buyurtmalari</h3>
+      <div id="seller-list" class="orders"></div>
+      <button id="more-seller-orders" class="secondary" hidden>Ko‘proq buyurtma</button>
+    </section>
   </section>`;
 
 export function storePage(page) {
