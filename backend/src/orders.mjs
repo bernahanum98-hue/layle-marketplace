@@ -252,3 +252,39 @@ export async function cancelOrder(id, request, env) {
   if (order.status !== 'cancelled') throw new HttpError(409, 'order_not_pending');
   return orderResponse(order, lines.results);
 }
+
+const sellerOrderTransitions = {
+  confirm: ['pending', 'confirmed'],
+  ship: ['confirmed', 'shipped'],
+};
+
+export async function advanceSellerOrder(id, action, request, env) {
+  const seller = await authenticatedUser(request, env);
+  if (!seller.roles.includes('seller')) throw new HttpError(403, 'order_role_required');
+
+  const [previous, next] = sellerOrderTransitions[action];
+  const db = env.DB;
+  const ownedOrder = `
+    SELECT orders.id FROM orders
+    JOIN sellers ON sellers.id = orders.seller_id
+    JOIN users ON users.id = sellers.owner_id
+    JOIN user_roles ON user_roles.user_id = users.id AND user_roles.role = 'seller'
+    WHERE orders.id = ? AND users.id = ? AND users.status = 'active' AND sellers.status = 'active'
+  `;
+  // Check ownership and the expected state at write time, including races
+  // with a buyer's pending-order cancellation.
+  const [, current, lines] = await db.batch([
+    db.prepare(`
+      UPDATE orders SET status = ?
+      WHERE id IN (${ownedOrder}) AND status = ?
+    `).bind(next, id, seller.id, previous),
+    db.prepare(`
+      SELECT ${orderFields} FROM orders WHERE orders.id IN (${ownedOrder})
+    `).bind(id, seller.id),
+    orderLines(db, id),
+  ]);
+  const order = current.results[0];
+  if (!order) throw new HttpError(404, 'order_not_found');
+  if (order.status !== next) throw new HttpError(409, 'order_status_conflict');
+  return orderResponse(order, lines.results);
+}

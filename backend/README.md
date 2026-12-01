@@ -34,6 +34,8 @@ npm run dev
 | GET `/api/v1/orders` | Xaridorning buyurtmalarini ro‘yxatlaydi. `sellerId` berilsa, sotuvchi o‘z do‘konining buyurtmalarini ko‘radi |
 | GET `/api/v1/orders/<id>` | Xaridor yoki do‘kon egasiga buyurtma va qatorlarini ko‘rsatadi |
 | POST `/api/v1/orders/<id>/cancel` | Xaridorning `pending` buyurtmasini bekor qiladi va qoldiqni qaytaradi |
+| POST `/api/v1/orders/<id>/confirm` | Faol do‘kon egasi `pending` buyurtmasini `confirmed` holatiga o‘tkazadi |
+| POST `/api/v1/orders/<id>/ship` | Faol do‘kon egasi `confirmed` buyurtmasini `shipped` deb belgilaydi |
 
 POST so‘rovlarida `Origin` Worker sozlamasidagi `APP_ORIGIN` bilan teng bo‘lishi shart. Email endpointlari `application/json` va ko‘pi bilan 2048 bayt qabul qiladi. Email manzilida ASCII ishlatiladi, bo‘sh joylar qirqiladi va registr kichraytiriladi. Unicode manzillar va xalqaro domenlar uchun moslik siyosati keyingi bosqichda belgilanadi.
 
@@ -53,6 +55,8 @@ Avval katalogdan `sellerId`, `variantId`, `currency` va `unitPriceMinor` qiymatl
 ```
 
 Worker bitta sotuvchi va ko‘pi bilan 10 ta noyob variantni qabul qiladi. Bozor, sotuvchi va mahsulot faol bo‘lishi, har bir narx va miqdor D1 dagi qiymatlarga mos kelishi shart. Buyurtma, qatorlar va qoldiq bitta tranzaksiyada yoziladi. Yangi buyurtma `201`, takror yuborilgan ayni buyurtma `200` qaytaradi. Qiymatlar o‘zgarganda, qoldiq yetmaganda yoki kalit boshqa savat uchun qayta ishlatilganda `409` qaytadi.
+
+Sotuvchi kabinetida buyurtma tafsilotlarini ochib, tasdiqlash va jo‘natilgan deb belgilash mumkin. Bu amallar buyurtma va qatorlarini `200` bilan qaytaradi, ombor qoldig‘iga tegmaydi. Buyurtma so‘ralgan holatda bo‘lsa, ayni so‘rov qayta yuborilganda ham `200` qaytadi. Joriy holat amaldagi o‘tishga mos kelmasa, `409` qaytadi. Xaridor buyurtma holatini o‘z kabinetida ko‘radi.
 
 Javobdagi `subtotalMinor` mahsulotlar jamini valyutaning mayda birligida beradi. To‘lov, yetkazish, bojxona va soliq keyingi bosqichlarda ulanadi. Staging vitrinasini tekshirish uchun faol bozor, sotuvchi, mahsulot, variant va narx test yozuvlari kerak. Katalogdagi rasm D1 dagi `product_media.object_key` orqali tasdiqlangan mavjud statik rasmga biriktiriladi.
 

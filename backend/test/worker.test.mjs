@@ -499,6 +499,7 @@ describe('marketplace checkout', () => {
   const quote = { country: 'UZ', currency: 'UZS', sellerId: 'checkout-seller' };
   const trousers = { variantId: 'checkout-trouser', quantity: 2, unitPriceMinor: 25000 };
   const belt = { variantId: 'checkout-belt', quantity: 1, unitPriceMinor: 10000 };
+  const fulfillment = { variantId: 'checkout-fulfillment', quantity: 1, unitPriceMinor: 10000 };
   let buyer;
   let seller;
   let otherBuyer;
@@ -537,6 +538,7 @@ describe('marketplace checkout', () => {
           ('checkout-trouser', 'checkout-p', 'checkout-seller', 'T1', '32/32', 'Blue', 4),
           ('checkout-belt', 'checkout-p2', 'checkout-seller', 'B1', 'M', 'Black', 2),
           ('checkout-cancel', 'checkout-p2', 'checkout-seller', 'B3', 'XL', 'Black', 2),
+          ('checkout-fulfillment', 'checkout-p2', 'checkout-seller', 'B4', 'S', 'Black', 2),
           ('checkout-race', 'checkout-p', 'checkout-seller', 'T2', '30/32', 'Blue', 1),
           ('checkout-other-sku', 'checkout-p3', 'checkout-other', 'S1', 'M', 'Black', 1),
           ('checkout-empty', 'checkout-p2', 'checkout-seller', 'B2', 'L', 'Black', 0),
@@ -546,6 +548,7 @@ describe('marketplace checkout', () => {
       db.prepare(`
         INSERT INTO variant_prices VALUES
           ('checkout-trouser', 'UZS', 25000), ('checkout-belt', 'UZS', 10000), ('checkout-cancel', 'UZS', 10000),
+          ('checkout-fulfillment', 'UZS', 10000),
           ('checkout-race', 'UZS', 25000), ('checkout-empty', 'UZS', 10000),
           ('checkout-other-sku', 'UZS', 10000), ('checkout-hidden', 'UZS', 10000),
           ('checkout-draft', 'UZS', 10000)
@@ -566,12 +569,18 @@ describe('marketplace checkout', () => {
     return db.prepare('SELECT stock FROM product_variants WHERE id = ?').bind(id).first('stock');
   }
 
+  function orderAction(id, action, session, source = origin) {
+    return dispatch(ordersPath + '/' + id + '/' + action, {
+      method: 'POST', headers: { Origin: source, Cookie: session },
+    });
+  }
+
   test('catalog shows market price and availability for active products and sellers', async () => {
     const response = await dispatch(catalogPath + '?country=UZ');
     assert.equal(response.status, 200);
     const { variants, nextAfter } = await response.json();
     assert.equal(nextAfter, null);
-    assert.equal(variants.length, 6);
+    assert.equal(variants.length, 7);
     assert.equal(variants.find((item) => item.variantId === trousers.variantId).unitPriceMinor, 25000);
     assert.deepEqual(variants.find((item) => item.variantId === 'checkout-empty'), {
       currency: 'UZS', name: 'Belt', variantId: 'checkout-empty', sellerId: 'checkout-seller',
@@ -695,7 +704,71 @@ describe('marketplace checkout', () => {
     assert.equal(count, 1);
   });
 
-  test('browser connects email sign-in, saved cart, safe checkout retry and buyer/seller accounts', {
+  test('an active store owner confirms and ships in order without additional stock changes', async () => {
+    const placed = await checkout('seller-fulfillment-test', [fulfillment]);
+    assert.equal(placed.status, 201);
+    const order = await placed.json();
+    const { id } = order;
+    const confirm = (session = seller.session) => orderAction(id, 'confirm', session);
+    const ship = () => orderAction(id, 'ship', seller.session);
+    const detail = () => dispatch(ordersPath + '/' + id, { headers: { Cookie: buyer.session } });
+    const reservedStock = await stock(fulfillment.variantId);
+
+    assert.equal((await confirm('')).status, 401);
+    assert.equal((await confirm(buyer.session)).status, 403);
+    assert.equal((await orderAction(id, 'confirm', seller.session, 'https://other.example.test')).status, 403);
+    await db.prepare("INSERT INTO user_roles (user_id, role) VALUES (?, 'seller')").bind(otherBuyer.id).run();
+    try {
+      assert.equal((await confirm(otherBuyer.session)).status, 404);
+    } finally {
+      await db.prepare("DELETE FROM user_roles WHERE user_id = ? AND role = 'seller'").bind(otherBuyer.id).run();
+    }
+
+    await db.prepare("UPDATE sellers SET status = 'suspended' WHERE id = 'checkout-seller'").run();
+    try {
+      assert.equal((await confirm()).status, 404);
+    } finally {
+      await db.prepare("UPDATE sellers SET status = 'active' WHERE id = 'checkout-seller'").run();
+    }
+    const premature = await ship();
+    assert.equal(premature.status, 409);
+    assert.deepEqual(await premature.json(), { error: 'order_status_conflict' });
+    assert.equal((await (await detail()).json()).status, 'pending');
+
+    const confirmed = await Promise.all([confirm(), confirm()]);
+    for (const result of confirmed) {
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), { ...order, status: 'confirmed' });
+    }
+    assert.equal((await orderAction(id, 'cancel', buyer.session)).status, 409);
+
+    const shipped = await Promise.all([ship(), ship()]);
+    for (const result of shipped) {
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), { ...order, status: 'shipped' });
+    }
+    assert.equal((await confirm()).status, 409);
+    assert.deepEqual(await (await detail()).json(), { ...order, status: 'shipped' });
+    assert.equal(await stock(fulfillment.variantId), reservedStock);
+  });
+
+  test('seller confirmation and buyer cancellation cannot both succeed', async () => {
+    const available = await stock(fulfillment.variantId);
+    const placed = await checkout('seller-cancellation-race', [fulfillment]);
+    assert.equal(placed.status, 201);
+    const { id } = await placed.json();
+    const [confirmation, cancellation] = await Promise.all([
+      orderAction(id, 'confirm', seller.session),
+      orderAction(id, 'cancel', buyer.session),
+    ]);
+    assert.deepEqual([confirmation.status, cancellation.status].sort(), [200, 409]);
+    const winner = confirmation.status === 200 ? 'confirmed' : 'cancelled';
+    const final = await dispatch(ordersPath + '/' + id, { headers: { Cookie: buyer.session } });
+    assert.equal((await final.json()).status, winner);
+    assert.equal(await stock(fulfillment.variantId), winner === 'confirmed' ? available - 1 : available);
+  });
+
+  test('browser connects email sign-in, checkout and buyer/seller order actions', {
     skip: !process.env.CHROMIUM_EXECUTABLE,
   }, async (t) => {
     const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
@@ -774,6 +847,15 @@ describe('marketplace checkout', () => {
     await codePage.getByRole('button', { name: 'Kod bilan kirish' }).click();
     await codePage.waitForURL(origin + '/account');
     await codePage.getByText(codeEmail).waitFor();
+    await codePage.getByRole('navigation').getByRole('link', { name: 'Do‘kon' }).click();
+    const secondProduct = codePage.getByRole('article').filter({
+      has: codePage.getByText('XL · Black', { exact: true }),
+    });
+    await secondProduct.getByRole('button', { name: 'Savatchaga qo‘shish' }).click();
+    await codePage.getByRole('button', { name: 'Buyurtma berish' }).click();
+    await codePage.getByRole('link', { name: 'Buyurtmani kabinetda ko‘rish' }).click();
+    const buyerOrder = codePage.locator('#buyer-orders').getByRole('article');
+    const orderLabel = await buyerOrder.getByRole('heading').innerText();
     assert.deepEqual(errors, []);
 
     const sellerPage = await browser.newPage();
@@ -789,5 +871,21 @@ describe('marketplace checkout', () => {
     await sellerArea.getByRole('article').filter({ hasText: 'Bekor qilingan' }).first().getByRole('button', { name: 'Tafsilotlar' }).click();
     await sellerArea.getByText('Mahsulotlar jami', { exact: false }).waitFor();
     assert.equal(await sellerArea.getByRole('button', { name: 'Buyurtmani bekor qilish' }).count(), 0);
+
+    const sellerOrder = sellerArea.getByRole('article').filter({
+      has: sellerPage.getByRole('heading', { name: orderLabel, exact: true }),
+    });
+    await sellerOrder.getByRole('button', { name: 'Tafsilotlar' }).click();
+    assert.equal(await sellerOrder.getByRole('button', { name: 'Jo‘natilgan deb belgilash' }).count(), 0);
+    await sellerOrder.getByRole('button', { name: 'Buyurtmani tasdiqlash' }).click();
+    await sellerOrder.getByText('Tasdiqlangan', { exact: true }).waitFor();
+    await sellerOrder.getByRole('button', { name: 'Jo‘natilgan deb belgilash' }).click();
+    await sellerOrder.getByText('Jo‘natilgan', { exact: true }).waitFor();
+
+    await codePage.reload();
+    await buyerOrder.getByText('Jo‘natilgan', { exact: true }).waitFor();
+    await buyerOrder.getByRole('button', { name: 'Tafsilotlar' }).click();
+    await buyerOrder.getByText('Mahsulotlar jami', { exact: false }).waitFor();
+    assert.equal(await buyerOrder.getByRole('button', { name: 'Buyurtmani bekor qilish' }).count(), 0);
   });
 });

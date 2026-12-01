@@ -77,6 +77,16 @@ const statusLabels = {
   delivered: 'Yetkazilgan', cancelled: 'Bekor qilingan',
 };
 
+const orderActions = {
+  buyer: {
+    pending: { path: 'cancel', label: 'Buyurtmani bekor qilish', message: 'Buyurtma bekor qilindi.' },
+  },
+  seller: {
+    pending: { path: 'confirm', label: 'Buyurtmani tasdiqlash', message: 'Buyurtma tasdiqlandi.' },
+    confirmed: { path: 'ship', label: 'Jo‘natilgan deb belgilash', message: 'Buyurtma jo‘natilgan deb belgilandi.' },
+  },
+};
+
 async function openShop(user) {
   const select = $('market');
   const catalog = $('catalog');
@@ -279,11 +289,44 @@ async function openShop(user) {
   else await loadCatalog();
 }
 
-function orderCard(summary, isBuyer) {
+function orderCard(summary, view) {
   const card = element('article');
   const state = element('p', statusLabels[summary.status] ?? summary.status);
   const detail = element('div', undefined, 'order-detail');
+  const controls = element('div');
+  const path = '/orders/' + encodeURIComponent(summary.id);
   detail.hidden = true;
+
+  function renderState(status) {
+    state.textContent = statusLabels[status] ?? status;
+    controls.replaceChildren();
+    const change = orderActions[view][status];
+    if (!change) return;
+    const button = action(change.label, async () => {
+      button.disabled = true;
+      expand.disabled = true;
+      try {
+        const result = await post(path + '/' + change.path, {});
+        renderState(result.status);
+        notice(change.message);
+      } catch (error) {
+        if (error.status === 409) {
+          const current = await request(path).catch(() => null);
+          if (current) {
+            renderState(current.status);
+            notice('Buyurtma holati o‘zgargan. Joriy holat ko‘rsatildi.');
+            return;
+          }
+        }
+        notice('Buyurtma holatini yangilab bo‘lmadi. Qayta urinib ko‘ring.');
+      } finally {
+        button.disabled = false;
+        expand.disabled = false;
+      }
+    }, view === 'buyer');
+    controls.append(button);
+  }
+
   const expand = action('Tafsilotlar', async () => {
     if (!detail.hidden) {
       detail.hidden = true;
@@ -293,32 +336,17 @@ function orderCard(summary, isBuyer) {
     }
     expand.disabled = true;
     try {
-      const order = await request('/orders/' + encodeURIComponent(summary.id));
+      const order = await request(path);
       detail.hidden = false;
       expand.textContent = 'Yopish';
       expand.setAttribute('aria-expanded', 'true');
-      state.textContent = statusLabels[order.status] ?? order.status;
       const lines = element('ul');
       for (const line of order.lines) {
         lines.append(element('li', line.name + ' · ' + line.size + ' · ' + line.color + ' × ' + line.quantity));
       }
       const total = element('p', 'Mahsulotlar jami ' + money(order.subtotalMinor, order.currency, order.minorDigits));
-      detail.replaceChildren(lines, total);
-      if (isBuyer && order.status === 'pending') {
-        const cancel = action('Buyurtmani bekor qilish', async () => {
-          cancel.disabled = true;
-          try {
-            const result = await post('/orders/' + encodeURIComponent(summary.id) + '/cancel', {});
-            state.textContent = statusLabels[result.status];
-            cancel.remove();
-            notice('Buyurtma bekor qilindi.');
-          } catch {
-            notice('Buyurtmani bekor qilib bo‘lmadi. Holatini qayta tekshiring.');
-            cancel.disabled = false;
-          }
-        }, true);
-        detail.append(cancel);
-      }
+      detail.replaceChildren(lines, total, controls);
+      renderState(order.status);
     } catch {
       notice('Buyurtma tafsilotlarini olishda xato yuz berdi.');
     } finally {
@@ -347,7 +375,7 @@ function orderList(view) {
     try {
       const orders = await request('/orders?' + params, { signal: active.signal });
       if (active.signal.aborted) return;
-      list.append(...orders.orders.map((order) => orderCard(order, view === 'buyer')));
+      list.append(...orders.orders.map((order) => orderCard(order, view)));
       if (!append && !orders.orders.length) list.append(element('p', 'Buyurtmalar hali yo‘q.'));
       before = orders.nextBefore;
       more.hidden = !before;
