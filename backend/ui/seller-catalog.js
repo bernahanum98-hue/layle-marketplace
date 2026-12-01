@@ -5,6 +5,10 @@ const writeErrors = {
   stock_changed: 'Qoldiq o‘zgargan. Mahsulotni yopib, qayta oching.',
   price_changed: 'Narx o‘zgargan. Mahsulotni yopib, qayta oching.',
   catalog_changed: 'Mahsulot o‘zgargan. Uni yopib, qayta oching.',
+  product_review_locked: 'Tahrirlash uchun mahsulotni qoralamaga qaytaring.',
+  invalid_product_image: 'Haqiqiy PNG yoki JPEG rasmini tanlang.',
+  body_too_large: 'Rasm hajmi 2 MiB dan oshmasligi kerak.',
+  images_unavailable: 'Rasm yuklash xizmati hozir sozlanmagan.',
 };
 
 function decimalPrice(amount, digits) {
@@ -126,7 +130,10 @@ export function sellerCatalog({ request, post, element, action }) {
     const heading = element('summary');
     const content = element('div', undefined, 'catalog-editors');
     const path = shop + '/products/' + encodeURIComponent(product.id);
-    const showHeading = () => { heading.textContent = product.name + ' · ' + productStatuses[product.status]; };
+    const showHeading = () => {
+      const review = { pending: 'Ko‘rib chiqilmoqda', rejected: 'Rad etilgan' };
+      heading.textContent = product.name + ' · ' + (review[product.moderationState] ?? productStatuses[product.status]);
+    };
     let loadNumber = 0;
     showHeading();
     details.append(heading, content);
@@ -142,14 +149,32 @@ export function sellerCatalog({ request, post, element, action }) {
         showHeading();
 
         const edit = editor('Mahsulotni saqlash', async ({ name, status }) => {
-          product = await post(path, { name, status, expectedName: product.name, expectedStatus: product.status });
-          nameField.value = product.name;
-          statusField.value = product.status;
-          showHeading();
-          return 'Mahsulot saqlandi.';
+          product = await post(path, {
+            name, status, expectedName: product.name, expectedStatus: product.status,
+            expectedModerationVersion: product.moderationVersion,
+          });
+          renderReview();
+          return product.moderationState === 'pending' ? 'Mahsulot ko‘rib chiqishga yuborildi.' : 'Mahsulot saqlandi.';
         });
         const nameField = edit.addField('name', 'Mahsulot nomi', input(120, product.name));
-        const statusField = edit.addField('status', 'Mahsulot holati', select(Object.entries(productStatuses), product.status));
+        const statusField = edit.addField('status', 'Mahsulot holati', select([]));
+        const reason = element('p');
+        const preview = element('img', undefined, 'catalog-photo');
+        const upload = editor('Rasmni yuklash', async ({ photo }, form) => {
+          await request(path + '/image', {
+            method: 'POST', headers: { 'Content-Type': photo.type }, body: photo,
+          });
+          product.hasPhoto = true;
+          preview.src = '/api/v1' + path + '/image?v=' + crypto.randomUUID();
+          preview.hidden = false;
+          form.reset();
+          return 'Rasm saqlandi.';
+        });
+        const file = element('input');
+        file.type = 'file';
+        file.accept = 'image/jpeg,image/png';
+        upload.addField('photo', 'Mahsulot rasmi', file);
+        if (product.hasPhoto) preview.src = '/api/v1' + path + '/image';
         const variants = element('div', undefined, 'catalog-editors');
         const shown = new Set();
         let cursor = data.nextAfter;
@@ -175,6 +200,26 @@ export function sellerCatalog({ request, post, element, action }) {
         addVariant.addField('size', 'Razmer', input(48));
         addVariant.addField('color', 'Rang', input(48));
 
+        function renderReview() {
+          const pending = product.moderationState === 'pending';
+          const editable = product.status === 'draft' && !pending;
+          nameField.value = product.name;
+          nameField.readOnly = !editable;
+          const reviewStatus = pending ? 'Ko‘rib chiqilmoqda' :
+            product.status === 'active' ? 'Sotuvda' : 'Ko‘rib chiqishga yuborish';
+          const options = [new Option('Qoralama', 'draft'), new Option('Arxivda', 'archived')];
+          if (product.status !== 'archived') options.splice(1, 0, new Option(reviewStatus, 'active'));
+          statusField.replaceChildren(...options);
+          statusField.value = pending ? 'active' : product.status;
+          reason.textContent = product.reviewReason ?? '';
+          reason.hidden = !product.reviewReason;
+          preview.alt = product.name;
+          preview.hidden = !product.hasPhoto;
+          upload.form.hidden = !editable;
+          addVariant.form.hidden = !editable;
+          showHeading();
+        }
+
         const more = action('Yana variant', async () => {
           more.disabled = true;
           try {
@@ -190,7 +235,8 @@ export function sellerCatalog({ request, post, element, action }) {
         }, true);
         for (const variant of data.variants) appendVariant(variant);
         more.hidden = !cursor;
-        content.replaceChildren(edit.form, addVariant.form, variants, more);
+        renderReview();
+        content.replaceChildren(edit.form, reason, preview, upload.form, addVariant.form, variants, more);
       } catch {
         if (currentLoad === loadNumber && !signal.aborted) {
           content.replaceChildren(element('p', 'Mahsulotni yuklab bo‘lmadi. Yopib, qayta oching.'));

@@ -44,6 +44,10 @@ const account = `
       <div id="seller-list" class="orders"></div>
       <button id="more-seller-orders" class="secondary" hidden>Ko‘proq buyurtma</button>
     </section>
+  </section>
+  <section id="admin-catalog" hidden>
+    <h2>Mahsulot moderatsiyasi</h2>
+    <div id="moderation-queue"></div>
   </section>`;
 
 export function storePage(page) {

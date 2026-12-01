@@ -29,12 +29,8 @@ export function json(payload, status = 200, extra) {
   return new Response(JSON.stringify(payload), { status, headers });
 }
 
-export async function readJson(request) {
-  const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
-  if (type !== 'application/json') throw new HttpError(415, 'json_required');
-
-  const maxBytes = 2048;
-  if (!request.body) throw new HttpError(400, 'invalid_json');
+export async function readBytes(request, maxBytes, invalidBody) {
+  if (!request.body) throw new HttpError(400, invalidBody);
   if (Number(request.headers.get('Content-Length')) > maxBytes) {
     throw new HttpError(413, 'body_too_large');
   }
@@ -53,13 +49,24 @@ export async function readJson(request) {
       body.set(value, size);
       size += value.byteLength;
     }
-    const payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body.subarray(0, size)));
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
-    return payload;
+    return body.subarray(0, size);
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    throw new HttpError(400, 'invalid_json');
+    throw new HttpError(400, invalidBody);
   } finally {
     reader.releaseLock();
+  }
+}
+
+export async function readJson(request) {
+  const type = request.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') throw new HttpError(415, 'json_required');
+  const bytes = await readBytes(request, 2048, 'invalid_json');
+  try {
+    const payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error();
+    return payload;
+  } catch {
+    throw new HttpError(400, 'invalid_json');
   }
 }

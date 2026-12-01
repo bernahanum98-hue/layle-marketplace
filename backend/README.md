@@ -34,6 +34,12 @@ npm run dev
 | POST `/api/v1/sellers/<sellerId>/products/<id>/variants` | Yangi SKU, razmer va rang yaratish |
 | POST `/api/v1/sellers/<sellerId>/variants/<id>/stock` | Variantning sotuvga mavjud qoldig‘ini yangilash |
 | POST `/api/v1/sellers/<sellerId>/variants/<id>/price` | Variant narxini sozlangan valyutada yozish |
+| GET yoki POST `/api/v1/sellers/<sellerId>/products/<id>/image` | Sotuvchiga o‘z rasmini ko‘rish yoki qoralamaga yuklash |
+| GET `/api/v1/admin/products` | Admin moderatsiya navbatini sahifalab ko‘radi |
+| GET `/api/v1/admin/products/<id>` | Admin navbatdagi mahsulot variantlarini ko‘radi |
+| GET `/api/v1/admin/products/<id>/image` | Admin navbatdagi mahsulot rasmini ko‘radi |
+| POST `/api/v1/admin/products/<id>/review` | Admin mahsulotni tasdiqlaydi yoki sabab bilan rad etadi |
+| GET `/media/products/<id>` | Tasdiqlangan faol mahsulotning asosiy rasmini uzatadi |
 | GET `/api/v1/catalog?country=UZ` | Faol bozordagi variantlar, valyuta, narx va mavjudlik |
 | POST `/api/v1/orders` | Xaridor sessiyasi bilan bitta sotuvchiga buyurtma beradi |
 | GET `/api/v1/orders` | Xaridorning buyurtmalarini ro‘yxatlaydi. `sellerId` berilsa, sotuvchi o‘z do‘konining buyurtmalarini ko‘radi |
@@ -46,13 +52,19 @@ POST so‘rovlarida `Origin` Worker sozlamasidagi `APP_ORIGIN` bilan teng bo‘l
 
 ## Sotuvchi katalogi
 
-Kabinetda faol do‘konni tanlang va mahsulot qoralamasini yarating. SKU, razmer va rang variantini qo‘shing. Sotuvga chiqarish uchun kamida bitta variantga sozlangan valyutada narx kiriting. Vitrina faqat mahsulot faol bo‘lganida va tanlangan bozor valyutasida narx mavjud bo‘lganida variantni ko‘rsatadi.
+Kabinetda faol do‘konni tanlang va mahsulot qoralamasini yarating. SKU, razmer va rang variantini qo‘shing. Kamida bitta variantga sozlangan valyutada narx kiritib, mahsulotni ko‘rib chiqishga yuboring. Admin tasdiqlagach, vitrina bozor valyutasidagi narxi bor variantlarni ko‘rsatadi.
 
 - Mahsulot yaratishda `id` va `name`, variant yaratishda `id`, `sku`, `size` va `color` yuboriladi. Yaratish uchun UUID ishlating. Tarmoq uzilsa, ayni UUID va qiymatlar bilan qayta yuborish mumkin.
-- Mahsulotni yangilashda `name`, `status`, `expectedName` va `expectedStatus` yuboriladi. Joriy qiymat o‘zgargan bo‘lsa, sahifani qayta yuklang. Holatlar `draft`, `active` va `archived`.
+- Mahsulotni yangilashda `name`, `status`, `expectedName`, `expectedStatus` va `expectedModerationVersion` yuboriladi. `active` so‘rovi qoralamani ko‘rib chiqish navbatiga qo‘yadi. Navbatdagi yoki sotuvdagi mahsulot nomi, variantlari va rasmi uchun avval uni qoralamaga qaytaring.
 - Narx uchun `currency`, `amountMinor` va `expectedAmountMinor` yuboriladi. Birinchi narxda kutilayotgan qiymat `null`. `amountMinor` valyutaning mayda birligidagi musbat butun son va eng ko‘pi bilan 1 000 000 000 000.
 - Qoldiq uchun `stock` va variantni o‘qiganda olingan `stockVersion` qiymatini `expectedVersion` sifatida yuboring. 0 dan 1 000 000 000 gacha bo‘lgan sotuvga mavjud miqdorni kiriting. `409` qaytsa, variantni qayta ochib, joriy qoldiqni tekshiring.
-- Mahsulotlar va variantlarda `nextAfter` berilsa, keyingi sahifani `after` bilan so‘rang. Worker yangilanishidan oldin D1 ga `0005_stock_version.sql` migratsiyasini qo‘llang.
+- Mahsulotlar va variantlarda `nextAfter` berilsa, keyingi sahifani `after` bilan so‘rang.
+
+Admin kabinetdagi moderatsiya bo‘limida mahsulot va rasmini ko‘radi. Qaror uchun `decision` (`approved` yoki `rejected`), navbatdagi `moderationVersion` va rad etishda `reason` yuboriladi. Qaror saqlanishi uchun oxirgi 10 daqiqada email orqali kirilgan sessiya kerak. `admin` roli nazorat qilinadigan operator jarayonida tayinlanadi.
+
+Mahsulotga bir dona asosiy JPEG yoki PNG rasmni fayl tanlash orqali yuklang. API xom tasvir baytlari va shu rasmga mos `Content-Type` qabul qiladi. Hajm chegarasi 2 MiB, har bir o‘lcham chegarasi 4096 piksel. Rasm yuklash uchun `MEDIA` nomli yopiq R2 binding kerak.
+
+Worker yangilanishidan oldin `0005_stock_version.sql` va `0006_catalog_review.sql` migratsiyalari qo‘llanadi. Ikkinchi migratsiya oldindan faol mahsulotlarning sotuv holatini saqlaydi.
 
 ## Buyurtma API’sidan foydalanish
 

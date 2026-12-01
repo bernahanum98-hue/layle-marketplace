@@ -38,6 +38,7 @@ export async function catalog(request, env) {
       product_variants.id AS variantId, product_variants.seller_id AS sellerId,
       product_variants.sku, product_variants.size, product_variants.color,
       product_variants.stock > 0 AS inStock, variant_prices.amount_minor AS unitPriceMinor,
+      CASE WHEN products.photo_key IS NOT NULL THEN '/media/products/' || products.id END AS imageUrl,
       (SELECT object_key FROM product_media
        WHERE product_media.product_id = products.id AND object_key IN (
          'layle-media/denim-offers/comfort.webp', 'layle-media/denim-offers/marcus.webp',
@@ -49,7 +50,7 @@ export async function catalog(request, env) {
     JOIN products ON products.id = product_variants.product_id
     JOIN sellers ON sellers.id = product_variants.seller_id
     WHERE markets.country_code = ? AND markets.enabled = 1
-      AND products.status = 'active' AND sellers.status = 'active'
+      AND products.status = 'active' AND products.moderation_state = 'approved' AND sellers.status = 'active'
       AND product_variants.id > ? AND variant_prices.amount_minor <= ?
     ORDER BY product_variants.id LIMIT ?
   `).bind(country, after, maxPrice, pageSize + 1).all();
@@ -126,7 +127,7 @@ export async function createOrder(request, env) {
         JOIN sellers AS s ON s.id = v.seller_id
         JOIN markets AS m ON m.country_code = ? AND m.currency_code = ? AND m.enabled = 1
         JOIN variant_prices AS price ON price.variant_id = v.id AND price.currency_code = m.currency_code
-        WHERE v.seller_id = ? AND p.status = 'active' AND s.status = 'active'
+        WHERE v.seller_id = ? AND p.status = 'active' AND p.moderation_state = 'approved' AND s.status = 'active'
           AND v.stock >= json_extract(item.value, '$.quantity')
           AND price.amount_minor = json_extract(item.value, '$.unitPriceMinor')
       ) = ?

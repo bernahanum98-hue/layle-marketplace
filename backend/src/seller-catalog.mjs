@@ -1,5 +1,5 @@
 import { HttpError, json, readJson } from './http.mjs';
-import { currencyFormat, idFormat, matches, maxPrice, requireSeller } from './marketplace.mjs';
+import { currencyFormat, idFormat, matches, maxPrice, pricedProduct, requireSeller } from './marketplace.mjs';
 
 const uuidFormat = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const statuses = ['draft', 'active', 'archived'];
@@ -11,17 +11,22 @@ const ownedSeller = `
   JOIN user_roles ON user_roles.user_id = users.id AND user_roles.role = 'seller'
   WHERE sellers.id = ? AND users.id = ? AND users.status = 'active' AND sellers.status = 'active'
 `;
-const ownedProduct = `id = ? AND seller_id IN (${ownedSeller})`;
+export const ownedProduct = `id = ? AND seller_id IN (${ownedSeller})`;
+export const editableProduct = "status = 'draft' AND moderation_state <> 'pending'";
 const ownedVariant = `v.id = ? AND v.seller_id IN (${ownedSeller})`;
+const productFields = `
+  id, name, status, moderation_state AS moderationState, moderation_version AS moderationVersion,
+  photo_key IS NOT NULL AS hasPhoto
+`;
 
-async function scopeFor(request, env, sellerId) {
+export async function scopeFor(request, env, sellerId) {
   const { id } = await requireSeller(request, env);
   const scope = [sellerId, id];
   if (!await env.DB.prepare(ownedSeller).bind(...scope).first()) throw new HttpError(404, 'seller_not_found');
   return scope;
 }
 
-function checkedText(value, maxLength) {
+export function checkedText(value, maxLength) {
   if (typeof value !== 'string') throw new HttpError(400, 'invalid_catalog_fields');
   const text = value.trim();
   if (!text.length || text.length > maxLength || /[\x00-\x1f\x7f]/u.test(text)) {
@@ -37,7 +42,12 @@ function afterId(request) {
 }
 
 function productQuery(db, productId, scope) {
-  return db.prepare(`SELECT id, name, status FROM products WHERE ${ownedProduct}`).bind(productId, ...scope);
+  return db.prepare(`
+    SELECT ${productFields},
+      (SELECT reason FROM product_reviews
+       WHERE product_id = products.id AND moderation_version = products.moderation_version) AS reviewReason
+    FROM products WHERE ${ownedProduct}
+  `).bind(productId, ...scope);
 }
 
 function variantQuery(db, variantId, scope) {
@@ -52,7 +62,7 @@ async function listSellerProducts(sellerId, request, env) {
   const db = env.DB;
   const [page, currencies] = await db.batch([
     db.prepare(`
-      SELECT id, name, status FROM products
+      SELECT ${productFields} FROM products
       WHERE seller_id IN (${ownedSeller}) AND id > ? ORDER BY id LIMIT ?
     `).bind(...scope, afterId(request), pageSize + 1),
     db.prepare('SELECT code, minor_digits AS minorDigits FROM currencies ORDER BY code'),
@@ -107,30 +117,34 @@ async function sellerProduct(sellerId, productId, request, env) {
 
 async function updateProduct(sellerId, productId, request, env) {
   const scope = await scopeFor(request, env, sellerId);
-  const { name: rawName, status, expectedName, expectedStatus } = await readJson(request);
+  const { name: rawName, status, expectedName, expectedStatus, expectedModerationVersion } = await readJson(request);
   const name = checkedText(rawName, 120);
   if (typeof expectedName !== 'string' || expectedName.length > 512 ||
-      !statuses.includes(status) || !statuses.includes(expectedStatus)) {
+      !statuses.includes(status) || !statuses.includes(expectedStatus) ||
+      !Number.isSafeInteger(expectedModerationVersion) || expectedModerationVersion < 0) {
     throw new HttpError(400, 'invalid_catalog_fields');
   }
+  const submit = status === 'active';
   const db = env.DB;
   const [saved, current] = await db.batch([
     db.prepare(`
-      UPDATE products SET name = ?, status = ?
+      UPDATE products SET name = ?, status = ?, moderation_state = ?, moderation_version = moderation_version + 1
       WHERE ${ownedProduct}
-        AND ((name = ? AND status = ?) OR (name = ? AND status = ?))
-        AND (? <> 'active' OR products.status = 'active' OR EXISTS (
-          SELECT 1 FROM product_variants AS v JOIN variant_prices AS p ON p.variant_id = v.id
-          WHERE v.product_id = products.id AND p.amount_minor <= ?
-        ))
-      RETURNING id, name, status
-    `).bind(name, status, productId, ...scope, expectedName, expectedStatus, name, status, status, maxPrice),
+        AND name = ? AND status = ? AND moderation_version = ?
+        AND (name = ? OR (${editableProduct}))
+        AND (? = 0 OR ((${editableProduct}) AND ${pricedProduct}))
+      RETURNING ${productFields}, NULL AS reviewReason
+    `).bind(name, submit ? 'draft' : status, submit ? 'pending' : 'draft',
+      productId, ...scope, expectedName, expectedStatus, expectedModerationVersion, name, Number(submit)),
     productQuery(db, productId, scope),
   ]);
   if (saved.results.length) return json(saved.results[0]);
   const product = current.results[0];
   if (!product) throw new HttpError(404, 'product_not_found');
-  if (product.name !== expectedName || product.status !== expectedStatus) throw new HttpError(409, 'catalog_changed');
+  if (submit && product.name === name && ['pending', 'approved'].includes(product.moderationState)) return json(product);
+  if (product.name !== expectedName || product.status !== expectedStatus ||
+      product.moderationVersion !== expectedModerationVersion) throw new HttpError(409, 'catalog_changed');
+  if (product.status !== 'draft' || product.moderationState === 'pending') throw new HttpError(409, 'product_review_locked');
   throw new HttpError(409, 'product_needs_price');
 }
 
@@ -145,7 +159,7 @@ async function createVariant(sellerId, productId, request, env) {
   const [inserted, current, product] = await db.batch([
     db.prepare(`
       INSERT INTO product_variants (id, product_id, seller_id, sku, size, color)
-      SELECT ?, id, seller_id, ?, ?, ? FROM products WHERE ${ownedProduct}
+      SELECT ?, id, seller_id, ?, ?, ? FROM products WHERE ${ownedProduct} AND (${editableProduct})
       ON CONFLICT DO NOTHING RETURNING id
     `).bind(id, sku, size, color, productId, ...scope),
     variantQuery(db, id, scope),
@@ -154,6 +168,8 @@ async function createVariant(sellerId, productId, request, env) {
   if (!product.results.length) throw new HttpError(404, 'product_not_found');
   const variant = current.results[0];
   if (variant?.productId !== productId || variant.sku !== sku || variant.size !== size || variant.color !== color) {
+    const { status, moderationState } = product.results[0];
+    if (status !== 'draft' || moderationState === 'pending') throw new HttpError(409, 'product_review_locked');
     throw new HttpError(409, 'variant_conflict');
   }
   return json(variant, inserted.results.length ? 201 : 200);
