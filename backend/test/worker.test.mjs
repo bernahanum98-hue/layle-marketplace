@@ -332,13 +332,17 @@ test('staging Resend accepts the original secret name and prefers the canonical 
   const database = await migratedDatabase(staging);
   const env = {
     DB: database, APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32),
-    STAGING_EMAIL_TO: to, STAGIN_RESEND_API_KEY: 'test-only-key',
+    STAGING_EMAIL_TO: to, STAGIN_RESEND_API_KEY: ' test-only-key ',
   };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, options, message: JSON.parse(options.body) });
     if (calls.length === 2) return new Response(null, {
       status: 302, headers: { Location: 'https://other.example.test/' },
     });
+    if (calls.length === 3) return Response.json({
+      name: 'validation_error',
+      message: 'You can only send testing emails to your own email address (private@example.test).',
+    }, { status: 403 });
     return Response.json({ id: 'sandbox-test-mail' });
   });
   async function send(path, data, browser = '') {
@@ -361,7 +365,7 @@ test('staging Resend accepts the original secret name and prefers the canonical 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, 'https://api.resend.com/emails');
   assert.equal(calls[0].options.method, 'POST');
-  assert.equal(calls[0].options.redirect, 'error');
+  assert.equal(calls[0].options.redirect, 'manual');
   assert.equal(calls[0].options.headers.Authorization, 'Bearer test-only-key');
   assert.equal(calls[0].message.from, 'LAYLE SHOP <onboarding@resend.dev>');
   assert.equal(calls[0].message.to, to);
@@ -377,7 +381,61 @@ test('staging Resend accepts the original secret name and prefers the canonical 
   assert.equal(calls.length, 2);
   assert.equal(calls[1].options.headers.Authorization, 'Bearer canonical-test-key');
   assert.equal(await count(), 0);
-  assert.deepEqual(log.mock.calls.map((call) => call.arguments), [['auth_email_delivery_failed']]);
+  assert.equal((await send('/email/request', { email: to })).status, 202);
+  assert.equal(calls.length, 3);
+  assert.equal(await count(), 0);
+  assert.deepEqual(log.mock.calls.map((call) => call.arguments), [
+    ['auth_email_delivery_failed', { provider: 'resend', status: 302, reason: 'http_error' }],
+    ['auth_email_delivery_failed', { provider: 'resend', status: 403, reason: 'sandbox_recipient_mismatch' }],
+  ]);
+});
+
+test('staging Resend sends through workerd and does not follow provider redirects', async (t) => {
+  const to = 'resend-runtime-inbox@example.test';
+  const requests = [];
+  const staging = new Miniflare(convertV4MiniflareOptions({
+    ...workerOptions,
+    bindings: {
+      APP_ORIGIN: origin, AUTH_RATE_KEY: '21'.repeat(32),
+      STAGING_EMAIL_TO: to, STAGING_RESEND_API_KEY: 'test-only-key',
+    },
+    d1Databases: { DB: 'resend-runtime-test' },
+    outboundService: async (outbound) => {
+      const request = { url: outbound.url, auth: outbound.headers.get('Authorization') };
+      requests.push(request);
+      if (outbound.url !== 'https://api.resend.com/emails') return new Response(null, { status: 400 });
+      request.body = await outbound.json();
+      if (requests.length > 1) return new Response(null, {
+        status: 302, headers: { Location: 'https://redirect.example.test/' },
+      });
+      return Response.json({ id: 'runtime-sandbox-mail' });
+    },
+  }));
+  t.after(() => staging.dispose());
+  const database = await migratedDatabase(staging);
+  const post = (path, payload, browser = '') => staging.dispatchFetch(origin + api + path, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: browser },
+    body: JSON.stringify(payload),
+  });
+
+  const issued = await post('/email/request', { email: to });
+  assert.equal(issued.status, 202);
+  await until(() => requests[0]?.body, Boolean);
+  assert.equal(requests[0].url, 'https://api.resend.com/emails');
+  assert.equal(requests[0].auth, 'Bearer test-only-key');
+  const verificationUrl = new URL(requests[0].body.text.split('\n')[2]);
+  const token = verificationUrl.hash.slice(1);
+  const browser = getCookie(issued, '__Host-layle-login');
+  assert.equal((await post('/email/verify', { token }, browser)).status, 204);
+
+  assert.equal((await post('/email/request', { email: to })).status, 202);
+  await until(() => requests.length, (length) => length === 2);
+  await until(() => database.prepare('SELECT count(*) AS n FROM email_challenges').first('n'),
+    (count) => count === 0);
+  assert.deepEqual(requests.map(({ url }) => url), [
+    'https://api.resend.com/emails', 'https://api.resend.com/emails',
+  ]);
 });
 
 describe('marketplace checkout', () => {

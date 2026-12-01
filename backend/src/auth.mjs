@@ -63,6 +63,22 @@ async function checkIp(request, env, scope, limit, now) {
   }
 }
 
+const resendErrorNames = new Set([
+  'validation_error', 'missing_api_key', 'restricted_api_key', 'suspended_api_key',
+  'invalid_permission', 'rate_limit_exceeded', 'daily_quota_exceeded',
+  'monthly_quota_exceeded', 'application_error', 'service_unavailable',
+]);
+
+async function resendFailureReason(response) {
+  const { name, message } = await readJson(response).catch(() => ({}));
+  if (name === 'validation_error' && typeof message === 'string') {
+    if (message.includes('only send testing emails to your own email address')) return 'sandbox_recipient_mismatch';
+    if (message.includes('API key is invalid')) return 'invalid_api_key';
+    if (message.includes('domain is not verified')) return 'unverified_sender_domain';
+  }
+  return resendErrorNames.has(name) ? name : 'http_error';
+}
+
 async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey) {
   const verificationUrl = new URL('/auth/verify', origin);
   verificationUrl.hash = token;
@@ -75,6 +91,9 @@ async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey
       `Havola ${linkLifetime / 60} daqiqa amal qiladi. So‘rovni siz yubormagan bo‘lsangiz, xatni e’tiborsiz qoldiring.`,
     ].join('\n\n'),
   };
+  const provider = stagingFrom ? 'cloudflare_email' : stagingResendKey ? 'resend' : 'internal';
+  let status = null;
+  let reason = 'request_failed';
   try {
     if (stagingFrom) {
       await env.STAGING_EMAIL.send({ ...stagingMessage, from: stagingFrom });
@@ -88,7 +107,8 @@ async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey
             Authorization: 'Bearer ' + stagingResendKey,
           },
           body: JSON.stringify({ ...stagingMessage, from: 'LAYLE SHOP <onboarding@resend.dev>' }),
-          redirect: 'error',
+          // Manual mode blocks redirects on older Workers compatibility dates.
+          redirect: 'manual',
           signal: AbortSignal.timeout(5000),
         })
       : await env.AUTH_EMAIL.fetch('https://auth-email.internal/send', {
@@ -97,18 +117,21 @@ async function sendLink(env, email, token, origin, stagingFrom, stagingResendKey
           body: JSON.stringify({ to: email, verificationUrl: verificationUrl.href, expiresIn: linkLifetime }),
           signal: AbortSignal.timeout(5000),
         });
-    await response.body?.cancel();
+    status = response.status;
+    if (!response.ok && provider === 'resend') reason = await resendFailureReason(response);
+    else reason = 'http_error';
+    if (!response.bodyUsed) await response.body?.cancel().catch(() => {});
     if (response.ok) return;
-  } catch {
-    // The adapter may include recipient details in its errors.
+  } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') reason = 'request_timeout';
   }
-  console.error('auth_email_delivery_failed');
+  console.error('auth_email_delivery_failed', { provider, status, reason });
   await env.DB.prepare('DELETE FROM email_challenges WHERE token_hash = ?').bind(await sha256(token)).run();
 }
 
 export async function requestLink(request, env, ctx, origin) {
   // The first staging deployment saved this secret under the shortened name.
-  const stagingResendKey = env.STAGING_RESEND_API_KEY || env.STAGIN_RESEND_API_KEY;
+  const stagingResendKey = env.STAGING_RESEND_API_KEY?.trim() || env.STAGIN_RESEND_API_KEY?.trim();
   const staging = Boolean(env.STAGING_EMAIL || stagingResendKey);
   const stagingFrom = env.STAGING_EMAIL ? normalizeEmail(env.STAGING_EMAIL_FROM) : null;
   const stagingTo = staging ? normalizeEmail(env.STAGING_EMAIL_TO) : null;
